@@ -47,7 +47,6 @@ export class AuthRepository {
       );
       return this.mapFirebaseUser(userCredential.user);
     } catch (error: any) {
-      console.error("Login error:", error);
       throw this.handleAuthError(error);
     }
   }
@@ -85,7 +84,6 @@ export class AuthRepository {
 
       return this.mapFirebaseUser(userCredential.user);
     } catch (error: any) {
-      console.error("Signup error:", error);
       throw this.handleAuthError(error);
     }
   }
@@ -97,7 +95,6 @@ export class AuthRepository {
     try {
       await signOut(auth);
     } catch (error: any) {
-      console.error("Logout error:", error);
       throw new Error("Failed to logout. Please try again.");
     }
   }

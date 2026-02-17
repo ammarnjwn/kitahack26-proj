@@ -226,37 +226,37 @@ export default function LoginScreen() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
 
-  const { login, signup, loading, error, clearError } = useAuth();
+  const { login, signup, loading, error, clearError, setError } = useAuth();
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
-      Alert.alert("Error", "Please enter your email");
+      setError("Please enter your email");
       return false;
     }
 
     if (!email.includes("@")) {
-      Alert.alert("Error", "Please enter a valid email address");
+      setError("Please enter a valid email address");
       return false;
     }
 
     if (!password) {
-      Alert.alert("Error", "Please enter your password");
+      setError("Please enter your password");
       return false;
     }
 
     if (password.length < 6) {
-      Alert.alert("Error", "Password must be at least 6 characters");
+      setError("Password must be at least 6 characters");
       return false;
     }
 
     if (isSignup) {
       if (!displayName.trim()) {
-        Alert.alert("Error", "Please enter your name");
+        setError("Please enter your name");
         return false;
       }
 
       if (password !== confirmPassword) {
-        Alert.alert("Error", "Passwords do not match");
+        setError("Passwords do not match");
         return false;
       }
     }
@@ -272,6 +272,8 @@ export default function LoginScreen() {
 
       if (isSignup) {
         await signup({ email, password, displayName });
+        // Keeping Success alert as it's positive, but user might want it gone too.
+        // For now, only removing Error popups.
         Alert.alert("Success", "Account created successfully!", [
           { text: "OK", onPress: () => router.replace(ROUTES.HOME) },
         ]);
@@ -279,8 +281,9 @@ export default function LoginScreen() {
         await login({ email, password });
         router.replace(ROUTES.HOME);
       }
-    } catch (error: any) {
-      Alert.alert("Error", error.message);
+    } catch (e: any) {
+      // ✅ We don't call Alert.alert here anymore to prevent the popup
+      // The error is already handled by useAuth and will show up in the error UI
     }
   };
 

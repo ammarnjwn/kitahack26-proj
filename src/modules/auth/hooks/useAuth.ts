@@ -78,13 +78,25 @@ export function useAuth() {
     }
   };
 
+  /**
+   * Helper to format Firebase error messages
+   */
+  const formatError = (errMsg: string) => {
+    if (errMsg.includes("auth/invalid-credential")) {
+      return "Invalid email or password. Please try again.";
+    }
+    // Remove Firebase prefix if it exists
+    return errMsg.replace(/\[FirebaseError: .*?\]\s*/, "");
+  };
+
   return {
     user,
     loading: loading || globalLoading,
-    error: globalError,
+    error: globalError ? formatError(globalError) : null,
     login,
     signup,
     logout,
     clearError,
+    setError,
   };
 }
