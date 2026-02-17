@@ -113,6 +113,7 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
+  SafeAreaView,
 } from "react-native";
 import { router } from "expo-router";
 import { doc, getDoc } from "firebase/firestore";
@@ -173,26 +174,39 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Header Background */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
-        <Text style={styles.headerSubtitle}>Manage your account settings</Text>
-      </View>
-
-      {/* Profile Card - Overlapping Header */}
-      <View style={styles.contentContainer}>
-        <View style={styles.profileCard}>
-          {/* Avatar and Info */}
-          <View style={styles.avatarSection}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
+    <SafeAreaView style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.content}>
+          {/* Header - following index.tsx style */}
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.headerTitle}>Profile</Text>
+              <Text style={styles.headerSubtitle}>
+                Manage your account settings
+              </Text>
+            </View>
+            <View style={styles.avatarMini}>
+              <Text style={styles.avatarTextMini}>
                 {user?.displayName?.charAt(0).toUpperCase() || "👤"}
               </Text>
             </View>
-            <Text style={styles.userName}>{user?.displayName || "User"}</Text>
-            <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
-            {/* Email Verification Badges (Commented out as requested)
+          </View>
+
+          {/* Profile Card */}
+          <View style={styles.profileCard}>
+            {/* Avatar and Info */}
+            <View style={styles.avatarSection}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {user?.displayName?.charAt(0).toUpperCase() || "👤"}
+                </Text>
+              </View>
+              <Text style={styles.userName}>{user?.displayName || "User"}</Text>
+              <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
+              {/* Email Verification Badges (Commented out as requested)
             {user?.emailVerified ? (
               <View style={styles.verifiedBadge}>
                 <Text style={styles.verifiedIcon}>✓</Text>
@@ -205,92 +219,93 @@ export default function ProfileScreen() {
               </View>
             )}
             */}
+            </View>
+
+            {/* Stats Row */}
+            <View style={styles.statsContainer}>
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>
+                  {userData?.missionsCompleted || 0}
+                </Text>
+                <Text style={styles.statLabel}>Missions</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={[styles.statValue, { color: "#9333EA" }]}>
+                  {userData?.totalPoints || 0}
+                </Text>
+                <Text style={styles.statLabel}>Points</Text>
+              </View>
+              <View style={styles.statDivider} />
+              <View style={styles.statItem}>
+                <Text style={[styles.statValue, { color: "#10B981" }]}>
+                  {userData?.streak || 0}
+                </Text>
+                <Text style={styles.statLabel}>Streak</Text>
+              </View>
+            </View>
           </View>
 
-          {/* Stats Row */}
-          <View style={styles.statsContainer}>
-            <View style={styles.statItem}>
-              <Text style={styles.statValue}>
-                {userData?.missionsCompleted || 0}
-              </Text>
-              <Text style={styles.statLabel}>Missions</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: "#9333EA" }]}>
-                {userData?.totalPoints || 0}
-              </Text>
-              <Text style={styles.statLabel}>Points</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: "#10B981" }]}>
-                {userData?.streak || 0}
-              </Text>
-              <Text style={styles.statLabel}>Streak</Text>
-            </View>
+          {/* Menu Items */}
+          <View style={styles.menuContainer}>
+            {/* Edit Profile */}
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: "#DBEAFE" }]}>
+                <Text style={styles.menuEmoji}>✏️</Text>
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuTitle}>Edit Profile</Text>
+                <Text style={styles.menuSubtitle}>
+                  Update your personal information
+                </Text>
+              </View>
+              <Text style={styles.menuChevron}>›</Text>
+            </TouchableOpacity>
+
+            {/* Settings */}
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: "#F3E8FF" }]}>
+                <Text style={styles.menuEmoji}>⚙️</Text>
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuTitle}>Settings</Text>
+                <Text style={styles.menuSubtitle}>
+                  Preferences and notifications
+                </Text>
+              </View>
+              <Text style={styles.menuChevron}>›</Text>
+            </TouchableOpacity>
+
+            {/* Help & Support */}
+            <TouchableOpacity style={styles.menuItem}>
+              <View style={[styles.menuIcon, { backgroundColor: "#D1FAE5" }]}>
+                <Text style={styles.menuEmoji}>💬</Text>
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={styles.menuTitle}>Help & Support</Text>
+                <Text style={styles.menuSubtitle}>Get help or contact us</Text>
+              </View>
+              <Text style={styles.menuChevron}>›</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Logout Button */}
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}
+            disabled={authLoading}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.logoutText}>🚪 Logout</Text>
+          </TouchableOpacity>
+
+          {/* App Version */}
+          <View style={styles.versionContainer}>
+            <Text style={styles.versionText}>Territory of Care v1.0.0</Text>
           </View>
         </View>
-
-        {/* Menu Items */}
-        <View style={styles.menuContainer}>
-          {/* Edit Profile */}
-          <TouchableOpacity style={styles.menuItem}>
-            <View style={[styles.menuIcon, { backgroundColor: "#DBEAFE" }]}>
-              <Text style={styles.menuEmoji}>✏️</Text>
-            </View>
-            <View style={styles.menuContent}>
-              <Text style={styles.menuTitle}>Edit Profile</Text>
-              <Text style={styles.menuSubtitle}>
-                Update your personal information
-              </Text>
-            </View>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-
-          {/* Settings */}
-          <TouchableOpacity style={styles.menuItem}>
-            <View style={[styles.menuIcon, { backgroundColor: "#F3E8FF" }]}>
-              <Text style={styles.menuEmoji}>⚙️</Text>
-            </View>
-            <View style={styles.menuContent}>
-              <Text style={styles.menuTitle}>Settings</Text>
-              <Text style={styles.menuSubtitle}>
-                Preferences and notifications
-              </Text>
-            </View>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-
-          {/* Help & Support */}
-          <TouchableOpacity style={styles.menuItem}>
-            <View style={[styles.menuIcon, { backgroundColor: "#D1FAE5" }]}>
-              <Text style={styles.menuEmoji}>💬</Text>
-            </View>
-            <View style={styles.menuContent}>
-              <Text style={styles.menuTitle}>Help & Support</Text>
-              <Text style={styles.menuSubtitle}>Get help or contact us</Text>
-            </View>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Logout Button */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-          disabled={authLoading}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.logoutText}>🚪 Logout</Text>
-        </TouchableOpacity>
-
-        {/* App Version */}
-        <View style={styles.versionContainer}>
-          <Text style={styles.versionText}>Territory of Care v1.0.0</Text>
-        </View>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -305,25 +320,46 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    padding: 24,
+  },
   header: {
-    backgroundColor: "#2563EB",
-    paddingTop: 48,
-    paddingBottom: 96,
-    paddingHorizontal: 24,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 30,
+    marginTop: 10,
   },
   headerTitle: {
-    color: "#FFFFFF",
-    fontSize: 28,
+    fontSize: 24,
     fontWeight: "bold",
-    marginBottom: 4,
+    color: "#111827",
   },
   headerSubtitle: {
-    color: "#BFDBFE",
     fontSize: 14,
+    color: "#6B7280",
+    fontWeight: "500",
   },
-  contentContainer: {
-    paddingHorizontal: 24,
-    marginTop: -64,
+  avatarMini: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#3B82F6",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#3B82F6",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  avatarTextMini: {
+    fontSize: 20,
+    color: "#FFFFFF",
+    fontWeight: "bold",
   },
   profileCard: {
     backgroundColor: "#FFFFFF",

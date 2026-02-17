@@ -218,7 +218,6 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* AI Mission Generator Test (Commented out as requested)
           <TouchableOpacity
             style={styles.aiButton}
             onPress={handleGenerateMissions}
@@ -232,7 +231,6 @@ export default function HomeScreen() {
               </Text>
             )}
           </TouchableOpacity>
-          */}
 
           {/* Achievement Highlight */}
           <Text style={styles.sectionTitle}>Recent Achievements</Text>
