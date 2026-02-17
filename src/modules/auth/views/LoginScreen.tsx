@@ -213,20 +213,18 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  SafeAreaView,
 } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../hooks/useAuth";
 import { ROUTES } from "../../../navigation";
 
 export default function LoginScreen() {
-  const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
 
-  const { login, signup, loading, error, clearError, setError } = useAuth();
+  const { login, loading, error, clearError, setError } = useAuth();
 
   const validateForm = (): boolean => {
     if (!email.trim()) {
@@ -244,23 +242,6 @@ export default function LoginScreen() {
       return false;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
-      return false;
-    }
-
-    if (isSignup) {
-      if (!displayName.trim()) {
-        setError("Please enter your name");
-        return false;
-      }
-
-      if (password !== confirmPassword) {
-        setError("Passwords do not match");
-        return false;
-      }
-    }
-
     return true;
   };
 
@@ -269,32 +250,15 @@ export default function LoginScreen() {
 
     try {
       clearError();
-
-      if (isSignup) {
-        await signup({ email, password, displayName });
-        // Keeping Success alert as it's positive, but user might want it gone too.
-        // For now, only removing Error popups.
-        Alert.alert("Success", "Account created successfully!", [
-          { text: "OK", onPress: () => router.replace(ROUTES.HOME) },
-        ]);
-      } else {
-        await login({ email, password });
-        router.replace(ROUTES.HOME);
-      }
+      await login({ email, password });
+      router.replace(ROUTES.HOME);
     } catch (e: any) {
-      // ✅ We don't call Alert.alert here anymore to prevent the popup
-      // The error is already handled by useAuth and will show up in the error UI
+      // Error is handled by useAuth
     }
   };
 
-  const toggleMode = () => {
-    setIsSignup(!isSignup);
-    clearError();
-    setConfirmPassword("");
-  };
-
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
@@ -318,13 +282,9 @@ export default function LoginScreen() {
             <View style={styles.card}>
               {/* Header */}
               <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>
-                  {isSignup ? "✨ Create Account" : "👋 Welcome Back"}
-                </Text>
+                <Text style={styles.cardTitle}>👋 Welcome Back</Text>
                 <Text style={styles.cardSubtitle}>
-                  {isSignup
-                    ? "Join the sustainability movement"
-                    : "Continue your eco-missions"}
+                  Continue your eco-missions
                 </Text>
               </View>
 
@@ -338,31 +298,6 @@ export default function LoginScreen() {
 
               {/* Form */}
               <View style={styles.form}>
-                {/* Display Name (Signup only) */}
-                {isSignup && (
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>FULL NAME</Text>
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        focusedInput === "name" && styles.inputContainerFocused,
-                      ]}
-                    >
-                      <TextInput
-                        style={styles.input}
-                        placeholder="John Doe"
-                        placeholderTextColor="#9CA3AF"
-                        value={displayName}
-                        onChangeText={setDisplayName}
-                        onFocus={() => setFocusedInput("name")}
-                        onBlur={() => setFocusedInput(null)}
-                        autoCapitalize="words"
-                        editable={!loading}
-                      />
-                    </View>
-                  </View>
-                )}
-
                 {/* Email */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>EMAIL ADDRESS</Text>
@@ -413,32 +348,6 @@ export default function LoginScreen() {
                   </View>
                 </View>
 
-                {/* Confirm Password (Signup only) */}
-                {isSignup && (
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label}>CONFIRM PASSWORD</Text>
-                    <View
-                      style={[
-                        styles.inputContainer,
-                        focusedInput === "confirm" &&
-                          styles.inputContainerFocused,
-                      ]}
-                    >
-                      <TextInput
-                        style={styles.input}
-                        placeholder="••••••••"
-                        placeholderTextColor="#9CA3AF"
-                        value={confirmPassword}
-                        onChangeText={setConfirmPassword}
-                        onFocus={() => setFocusedInput("confirm")}
-                        onBlur={() => setFocusedInput(null)}
-                        secureTextEntry
-                        editable={!loading}
-                      />
-                    </View>
-                  </View>
-                )}
-
                 {/* Submit Button */}
                 <TouchableOpacity
                   style={[styles.button, loading && styles.buttonDisabled]}
@@ -449,9 +358,7 @@ export default function LoginScreen() {
                   {loading ? (
                     <ActivityIndicator color="white" size="small" />
                   ) : (
-                    <Text style={styles.buttonText}>
-                      {isSignup ? "🚀 Create Account" : "🔓 Sign In"}
-                    </Text>
+                    <Text style={styles.buttonText}> Sign In</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -459,15 +366,12 @@ export default function LoginScreen() {
 
             {/* Toggle Mode */}
             <View style={styles.toggleContainer}>
-              <Text style={styles.toggleText}>
-                {isSignup
-                  ? "Already have an account? "
-                  : "Don't have an account? "}
-              </Text>
-              <TouchableOpacity onPress={toggleMode} disabled={loading}>
-                <Text style={styles.toggleLink}>
-                  {isSignup ? "Sign In" : "Sign Up"}
-                </Text>
+              <Text style={styles.toggleText}>Don't have an account? </Text>
+              <TouchableOpacity
+                onPress={() => router.push(ROUTES.SIGNUP)}
+                disabled={loading}
+              >
+                <Text style={styles.toggleLink}>Sign Up</Text>
               </TouchableOpacity>
             </View>
 
@@ -477,7 +381,7 @@ export default function LoginScreen() {
               onPress={() => router.back()}
               disabled={loading}
             >
-              <Text style={styles.backText}>← Back to Home</Text>
+              <Text style={styles.backText}>← Back</Text>
             </TouchableOpacity>
 
             {/* Footer */}
@@ -489,7 +393,7 @@ export default function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -503,12 +407,11 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    justifyContent: "center",
   },
   content: {
-    flex: 1,
     paddingHorizontal: 24,
-    justifyContent: "center",
-    paddingVertical: 48,
+    paddingVertical: 40,
   },
   logoContainer: {
     alignItems: "center",
