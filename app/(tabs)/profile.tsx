@@ -3,6 +3,8 @@
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial profile page and logout functionality
  * v1.1.0      2026-02-17    Azim      Premium Profile UI and Firestore stats retrieval
+ * v1.2.0      2026-02-17    Azim      Updated logout redirection to Login page
+ * v1.2.1      2026-02-17    Azim      Commented out email verification badges
  * ***********************************************************************************
  */
 
@@ -153,7 +155,7 @@ export default function ProfileScreen() {
         onPress: async () => {
           try {
             await logout();
-            router.replace(ROUTES.WELCOME);
+            router.replace(ROUTES.LOGIN);
           } catch (error: any) {
             Alert.alert("Error", error.message);
           }
@@ -190,6 +192,7 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.userName}>{user?.displayName || "User"}</Text>
             <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
+            {/* Email Verification Badges (Commented out as requested)
             {user?.emailVerified ? (
               <View style={styles.verifiedBadge}>
                 <Text style={styles.verifiedIcon}>✓</Text>
@@ -201,6 +204,7 @@ export default function ProfileScreen() {
                 <Text style={styles.unverifiedText}>Email Not Verified</Text>
               </View>
             )}
+            */}
           </View>
 
           {/* Stats Row */}

@@ -3,6 +3,7 @@
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial dashboard and navigation setup
  * v1.1.0      2026-02-17    Azim      Premium Dashboard UI with Firestore integration
+ * v1.2.0      2026-02-17    Azim      Cleaned up test buttons (commented out)
  * ***********************************************************************************
  */
 
@@ -73,12 +74,14 @@ import {
   SafeAreaView,
   Dimensions,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { ROUTES } from "../../src/navigation";
 import { useAuth } from "../../src/modules/auth";
+import { testGenerateMissions } from "../../src/shared/services/ai";
 
 const { width } = Dimensions.get("window");
 
@@ -86,6 +89,18 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const [userData, setUserData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [genLoading, setGenLoading] = useState(false);
+
+  const handleGenerateMissions = async () => {
+    setGenLoading(true);
+    try {
+      await testGenerateMissions();
+      Alert.alert("Success", "Check console for 15 generated missions!");
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Failed to generate missions");
+    }
+    setGenLoading(false);
+  };
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -202,6 +217,22 @@ export default function HomeScreen() {
               <Text style={styles.actionLabel}>Social</Text>
             </TouchableOpacity>
           </View>
+
+          {/* AI Mission Generator Test (Commented out as requested)
+          <TouchableOpacity
+            style={styles.aiButton}
+            onPress={handleGenerateMissions}
+            disabled={genLoading}
+          >
+            {genLoading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.aiButtonText}>
+                🎮 Test AI Mission Generator
+              </Text>
+            )}
+          </TouchableOpacity>
+          */}
 
           {/* Achievement Highlight */}
           <Text style={styles.sectionTitle}>Recent Achievements</Text>
@@ -411,5 +442,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "bold",
     color: "#10B981",
+  },
+  aiButton: {
+    backgroundColor: "#10B981",
+    borderRadius: 20,
+    paddingVertical: 16,
+    marginBottom: 32,
+    shadowColor: "#10B981",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  aiButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "bold",
+    textAlign: "center",
   },
 });

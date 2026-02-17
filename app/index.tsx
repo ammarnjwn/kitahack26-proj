@@ -3,6 +3,7 @@
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial registration and auth setup
  * v1.1.0      2026-02-17    Azim      Premium Welcome Screen UI overhaul
+ * v1.2.0      2026-02-17    Azim      Cleaned up test buttons (commented out)
  * ***********************************************************************************
  */
 
@@ -145,6 +146,7 @@ export default function WelcomeScreen() {
             </Text>
           </TouchableOpacity>
 
+          {/* Commented out as requested
           {!user && (
             <TouchableOpacity
               style={styles.secondaryButton}
@@ -167,6 +169,7 @@ export default function WelcomeScreen() {
               </Text>
             )}
           </TouchableOpacity>
+          */}
         </View>
 
         {/* Footer */}
