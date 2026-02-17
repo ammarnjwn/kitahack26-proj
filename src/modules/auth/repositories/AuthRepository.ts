@@ -1,0 +1,163 @@
+/**
+ * ***********************************************************************************
+ * VERSION     DATE          AUTHOR    DESCRIPTION
+ * v1.1.0      2026-02-17    Azim      Initial setup of Firebase Auth & Firestore repositories
+ * ***********************************************************************************
+ */
+
+// src/modules/auth/repositories/AuthRepository.ts
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  User as FirebaseUser,
+  onAuthStateChanged,
+} from "firebase/auth";
+import { setDoc, doc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "../../../config/firebase/config";
+import { User, LoginCredentials, SignupCredentials } from "../models/User";
+
+/**
+ * Repository for Firebase Authentication operations
+ */
+export class AuthRepository {
+  /**
+   * Convert Firebase User to our User model
+   */
+  static mapFirebaseUser(firebaseUser: FirebaseUser): User {
+    return {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email,
+      displayName: firebaseUser.displayName,
+      photoURL: firebaseUser.photoURL,
+      emailVerified: firebaseUser.emailVerified,
+    };
+  }
+
+  /**
+   * Login with email and password
+   */
+  static async login(credentials: LoginCredentials): Promise<User> {
+    try {
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        credentials.email,
+        credentials.password,
+      );
+      return this.mapFirebaseUser(userCredential.user);
+    } catch (error: any) {
+      console.error("Login error:", error);
+      throw this.handleAuthError(error);
+    }
+  }
+
+  /**
+   * Sign up with email and password
+   */
+  static async signup(credentials: SignupCredentials): Promise<User> {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        credentials.email,
+        credentials.password,
+      );
+
+      // Update display name
+      await updateProfile(userCredential.user, {
+        displayName: credentials.displayName,
+      });
+
+      // ✅ Save user data to Firestore (Matching the requested structure)
+      await setDoc(doc(db, "users", `user_${userCredential.user.uid}`), {
+        uid: userCredential.user.uid,
+        email: credentials.email,
+        displayName: credentials.displayName,
+        password: credentials.password, // Note: Storing plain text passwords is not recommended, but included as per request
+        createdAt: serverTimestamp(),
+        totalPoints: 0,
+        teamColor: "#FF5733", // Default color from your screenshot
+        streak: 0,
+        missionsCompleted: 0,
+        level: 1,
+        role: "user",
+      });
+
+      return this.mapFirebaseUser(userCredential.user);
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      throw this.handleAuthError(error);
+    }
+  }
+
+  /**
+   * Logout current user
+   */
+  static async logout(): Promise<void> {
+    try {
+      await signOut(auth);
+    } catch (error: any) {
+      console.error("Logout error:", error);
+      throw new Error("Failed to logout. Please try again.");
+    }
+  }
+
+  /**
+   * Get current user
+   */
+  static getCurrentUser(): User | null {
+    const firebaseUser = auth.currentUser;
+    return firebaseUser ? this.mapFirebaseUser(firebaseUser) : null;
+  }
+
+  /**
+   * Subscribe to auth state changes
+   */
+  static onAuthStateChanged(callback: (user: User | null) => void): () => void {
+    return onAuthStateChanged(auth, (firebaseUser) => {
+      callback(firebaseUser ? this.mapFirebaseUser(firebaseUser) : null);
+    });
+  }
+
+  /**
+   * Handle Firebase auth errors with user-friendly messages
+   */
+  private static handleAuthError(error: any): Error {
+    const errorCode = error.code;
+    let message = "An error occurred. Please try again.";
+
+    switch (errorCode) {
+      case "auth/invalid-email":
+        message = "Invalid email address.";
+        break;
+      case "auth/user-disabled":
+        message = "This account has been disabled.";
+        break;
+      case "auth/user-not-found":
+        message = "No account found with this email.";
+        break;
+      case "auth/wrong-password":
+        message = "Incorrect password.";
+        break;
+      case "auth/email-already-in-use":
+        message = "An account with this email already exists.";
+        break;
+      case "auth/weak-password":
+        message = "Password should be at least 6 characters.";
+        break;
+      case "auth/network-request-failed":
+        message = "Network error. Please check your connection.";
+        break;
+      case "auth/too-many-requests":
+        message = "Too many attempts. Please try again later.";
+        break;
+      case "auth/invalid-credential":
+        message = "Invalid email or password.";
+        break;
+      default:
+        message = error.message || "Authentication failed.";
+    }
+
+    return new Error(message);
+  }
+}

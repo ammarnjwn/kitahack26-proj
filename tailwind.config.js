@@ -1,10 +1,35 @@
+/**
+ * ***********************************************************************************
+ * VERSION     DATE          AUTHOR    DESCRIPTION
+ * v1.0.0      2026-01-27    Ammar     Initial Tailwind configuration
+ * v1.1.0      2026-02-17    Azim      Updated content paths for NativeWind components
+ * ***********************************************************************************
+ */
+
 /** @type {import('tailwindcss').Config} */
+//
+// module.exports = {
+//   // NOTE: Update this to include the paths to all files that contain Nativewind classes.
+//   content: ["./App.tsx", "./app/**/*.{js,jsx,ts,tsx}"],
+//   presets: [require("nativewind/preset")],
+//   theme: {
+//     extend: {},
+//   },
+//   plugins: [],
+// };
+
 module.exports = {
+  //1.1.0 Azim [S]
   // NOTE: Update this to include the paths to all files that contain Nativewind classes.
-  content: ["./App.tsx", "./components/**/*.{js,jsx,ts,tsx}"],
+  content: [
+    "./App.tsx",
+    "./app/**/*.{js,jsx,ts,tsx}",
+    "./src/**/*.{js,jsx,ts,tsx}",
+    "./components/**/*.{js,jsx,ts,tsx}",
+  ],
   presets: [require("nativewind/preset")],
   theme: {
     extend: {},
   },
   plugins: [],
-}
+}; //1.1.0 Azim [E]
