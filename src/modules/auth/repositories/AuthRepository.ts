@@ -2,6 +2,7 @@
  * ***********************************************************************************
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.1.0      2026-02-17    Azim      Initial setup of Firebase Auth & Firestore repositories
+ * v1.2.0      2026-02-17    Azim      Added password hashing for Firestore storage
  * ***********************************************************************************
  */
 
@@ -15,6 +16,7 @@ import {
   onAuthStateChanged,
 } from "firebase/auth";
 import { setDoc, doc, serverTimestamp } from "firebase/firestore";
+import * as Crypto from "expo-crypto";
 import { auth, db } from "../../../config/firebase/config";
 import { User, LoginCredentials, SignupCredentials } from "../models/User";
 
@@ -36,10 +38,22 @@ export class AuthRepository {
   }
 
   /**
+   * Helper to hash password using SHA-256
+   */
+  private static async hashPassword(password: string): Promise<string> {
+    const digest = await Crypto.digestStringAsync(
+      Crypto.CryptoDigestAlgorithm.SHA256,
+      password,
+    );
+    return digest;
+  }
+
+  /**
    * Login with email and password
    */
   static async login(credentials: LoginCredentials): Promise<User> {
     try {
+      // Firebase handles secure password validation automatically
       const userCredential = await signInWithEmailAndPassword(
         auth,
         credentials.email,
@@ -67,15 +81,18 @@ export class AuthRepository {
         displayName: credentials.displayName,
       });
 
-      // ✅ Save user data to Firestore (Matching the requested structure)
+      // Hash the password before storing (for reference/security audit)
+      const hashedPassword = await this.hashPassword(credentials.password);
+
+      // ✅ Save user data to Firestore with HASHED password
       await setDoc(doc(db, "users", `user_${userCredential.user.uid}`), {
         uid: userCredential.user.uid,
         email: credentials.email,
         displayName: credentials.displayName,
-        password: credentials.password, // Note: Storing plain text passwords is not recommended, but included as per request
+        password: hashedPassword, // Store SHA-256 hash instead of plain text
         createdAt: serverTimestamp(),
         totalPoints: 0,
-        teamColor: "#FF5733", // Default color from your screenshot
+        teamColor: "#FF5733",
         streak: 0,
         missionsCompleted: 0,
         level: 1,
