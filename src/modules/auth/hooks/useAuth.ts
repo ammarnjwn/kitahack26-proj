@@ -89,6 +89,26 @@ export function useAuth() {
     return errMsg.replace(/\[FirebaseError: .*?\]\s*/, "");
   };
 
+  /**
+   * Update user profile info
+   */
+  const updateProfile = async (data: { displayName?: string; photoURL?: string }) => {
+    try {
+      if (!user?.uid) throw new Error("User not authenticated");
+      setLoading(true);
+      clearError();
+      await AuthRepository.updateUserProfile(user.uid, data);
+
+      // Update local store state
+      setUser({ ...user, ...data });
+    } catch (error: any) {
+      setError(error.message);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return {
     user,
     loading: loading || globalLoading,
@@ -96,6 +116,7 @@ export function useAuth() {
     login,
     signup,
     logout,
+    updateProfile,
     clearError,
     setError,
   };

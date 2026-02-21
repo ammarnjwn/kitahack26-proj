@@ -3,106 +3,32 @@
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial registration and auth setup
  * v1.1.0      2026-02-17    Azim      Premium Welcome Screen UI overhaul
- * v1.2.0      2026-02-17    Azim      Cleaned up test buttons (commented out)
+ * v4.1.0      2026-02-21    Gemini    Big Earth, no info card, clean layout
  * ***********************************************************************************
  */
 
-/* ORIGINAL CODE (Commented out as requested)
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
-import { ROUTES } from '../src/navigation';
-import { testGenerateMissions } from '../src/shared/services/ai';
-
-export default function WelcomeScreen() {
-  const [loading, setLoading] = useState(false);
-
-  const handleGenerateMissions = async () => {
-    setLoading(true);
-    try {
-      await testGenerateMissions();
-      Alert.alert("Success", "Check console for 15 generated missions!");
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to generate missions");
-    }
-    setLoading(false);
-  };
-
-  return (
-    <View className="flex-1 items-center justify-center bg-white px-6">
-      <Text className="text-4xl font-bold text-gray-900 mb-4">
-        Welcome! 👋
-      </Text>
-      <Text className="text-lg text-gray-600 text-center mb-8">
-        Get started with KitaHack26
-      </Text>
-
-      <TouchableOpacity
-        className="bg-blue-500 rounded-lg py-4 px-8 w-full mb-4"
-        onPress={() => router.push(ROUTES.LOGIN)}
-      >
-        <Text className="text-white text-center font-semibold text-lg">
-          Login
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        className="bg-gray-200 rounded-lg py-4 px-8 w-full mb-4"
-        onPress={() => router.push(ROUTES.HOME)}
-      >
-        <Text className="text-gray-800 text-center font-semibold text-lg">
-          Skip to App
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        className="bg-green-500 rounded-lg py-4 px-8 w-full"
-        onPress={handleGenerateMissions}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="white" />
-        ) : (
-          <Text className="text-white text-center font-semibold text-lg">
-            🎮 Generate 15 Missions
-          </Text>
-        )}
-      </TouchableOpacity>
-    </View>
-  );
-}
-*/
-
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
   TouchableOpacity,
-  Alert,
-  ActivityIndicator,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
+  useWindowDimensions,
+  Platform,
+  Image,
 } from "react-native";
 import { router } from "expo-router";
 import { ROUTES } from "../src/navigation";
-import { testGenerateMissions } from "../src/shared/services/ai";
 import { useAuth } from "../src/modules/auth";
+import { COLORS, SHADOWS, RADII } from "../src/shared/theme";
+import { ScreenBackground } from "../src/shared/ScreenBackground";
 
 export default function WelcomeScreen() {
-  const [genLoading, setGenLoading] = useState(false);
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const { width } = useWindowDimensions();
 
-  const handleGenerateMissions = async () => {
-    setGenLoading(true);
-    try {
-      await testGenerateMissions();
-      Alert.alert("Success", "Check console for 15 generated missions!");
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to generate missions");
-    }
-    setGenLoading(false);
-  };
+  const earthSize = Math.min(width * 1.5, 480);
 
   const onStartPress = () => {
     if (user) {
@@ -113,191 +39,222 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <ScreenBackground>
+      <StatusBar barStyle="light-content" />
+
       <View style={styles.content}>
-        {/* Logo/Branding Section */}
-        <View style={styles.logoSection}>
-          <View style={styles.logoBadge}>
-            <Text style={styles.logoEmoji}>🌱</Text>
-          </View>
-          <Text style={styles.title}>Territory of Care</Text>
-          <Text style={styles.subtitle}>Welcome to KitaHack 2026</Text>
+        {/* Title */}
+        <View style={styles.topSection}>
+          <Text style={styles.titleBold}>Territory</Text>
+          <Text style={styles.titleLight}>of Care</Text>
+          <Text style={styles.tagline}>Save the planet. Level up.</Text>
         </View>
 
-        {/* Welcome Message */}
-        <View style={styles.messageSection}>
-          <Text style={styles.welcomeText}>
-            {user
-              ? `Welcome back, ${user.displayName || "Hero"}! 👋`
-              : "Join the mission! 👋"}
-          </Text>
-          <Text style={styles.descriptionText}>
-            Gamifying sustainable living to heal our planet, one mission at a
-            time.
-          </Text>
-        </View>
-
-        {/* Actions Section */}
-        <View style={styles.actionSection}>
-          <TouchableOpacity style={styles.primaryButton} onPress={onStartPress}>
-            <Text style={styles.primaryButtonText}>
-              {user ? "Go to Missions" : "Get Started"}
+        {/* User Status / Welcome Back */}
+        {user && (
+          <View style={styles.userBadge}>
+            <Text style={styles.userBadgeText}>
+              Welcome back, <Text style={{ fontWeight: "800", color: COLORS.secondary }}>{user.displayName || "Explorer"}</Text>
             </Text>
-          </TouchableOpacity>
+          </View>
+        )}
 
-          {/* Commented out as requested
-          {!user && (
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => router.push(ROUTES.HOME)}
-            >
-              <Text style={styles.secondaryButtonText}>Skip to App</Text>
-            </TouchableOpacity>
+        {/* Big Earth */}
+        <View style={styles.earthSection}>
+          <View style={[styles.earthGlow, { width: earthSize + 60, height: earthSize + 60, borderRadius: (earthSize + 60) / 2 }]} />
+          <Image
+            source={require("../assets/images/Rotating_earth_animated_transparent.gif")}
+            style={{ width: earthSize, height: earthSize }}
+            resizeMode="contain"
+          />
+        </View>
+
+        {/* Auth Actions */}
+        <View style={styles.actionSection}>
+          {user ? (
+            <>
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={() => router.push(ROUTES.HOME)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.primaryButtonText}>Go to Missions</Text>
+                <View style={styles.arrowCircle}>
+                  <Text style={styles.arrowText}>→</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.secondaryAction}
+                onPress={() => router.push(ROUTES.PROFILE)}
+              >
+                <Text style={styles.secondaryActionText}>View Profile</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.signOutButton}
+                onPress={async () => {
+                  try {
+                    await logout();
+                  } catch (e) {
+                    console.error("Logout error:", e);
+                  }
+                }}
+              >
+                <Text style={styles.signOutText}>Not you? <Text style={{ fontWeight: "700", textDecorationLine: "underline" }}>Sign Out</Text></Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={styles.primaryButton}
+                onPress={() => router.push(ROUTES.SIGNUP)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.primaryButtonText}>Get Started</Text>
+                <View style={styles.arrowCircle}>
+                  <Text style={styles.arrowText}>→</Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.loginLink}
+                onPress={() => router.push(ROUTES.LOGIN)}
+              >
+                <Text style={styles.loginLinkText}>
+                  Already have an account? <Text style={{ color: COLORS.secondary, fontWeight: "800" }}>Sign In</Text>
+                </Text>
+              </TouchableOpacity>
+            </>
           )}
 
-          <TouchableOpacity
-            style={styles.aiButton}
-            onPress={handleGenerateMissions}
-            disabled={genLoading}
-          >
-            {genLoading ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text style={styles.aiButtonText}>
-                🎮 Test AI Mission Generator
-              </Text>
-            )}
-          </TouchableOpacity>
-          */}
-        </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
           <Text style={styles.footerText}>Built for KitaHack 2026</Text>
         </View>
       </View>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
   content: {
     flex: 1,
-    paddingHorizontal: 30,
+    paddingHorizontal: 28,
     justifyContent: "space-between",
-    paddingVertical: 60,
+    paddingTop: Platform.OS === 'web' ? 16 : 50,
+    paddingBottom: 60,
+    zIndex: 10,
   },
-  logoSection: {
-    alignItems: "center",
-    marginTop: 20,
+  topSection: {
+    alignItems: "flex-start",
   },
-  logoBadge: {
-    width: 100,
-    height: 100,
-    borderRadius: 30,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 15,
-    elevation: 8,
+  titleBold: {
+    fontSize: 52,
+    fontWeight: "900",
+    color: COLORS.textPrimary,
+    letterSpacing: -1.5,
+    lineHeight: 56,
   },
-  logoEmoji: {
-    fontSize: 50,
+  titleLight: {
+    fontSize: 52,
+    fontWeight: "300",
+    color: COLORS.secondary,
+    letterSpacing: -1.5,
+    lineHeight: 56,
   },
-  title: {
-    fontSize: 32,
-    fontWeight: "800",
-    color: "#111827",
-    textAlign: "center",
-    letterSpacing: -0.5,
+  tagline: {
+    fontSize: 15,
+    color: COLORS.textSecondary,
+    marginTop: 12,
+    fontWeight: '500',
+    letterSpacing: 0.3,
   },
-  subtitle: {
-    fontSize: 16,
-    color: "#6B7280",
-    marginTop: 5,
+  userBadge: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: RADII.full,
+    alignSelf: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.08)",
+  },
+  userBadgeText: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
     fontWeight: "500",
   },
-  messageSection: {
+  earthSection: {
     alignItems: "center",
-    paddingHorizontal: 10,
+    justifyContent: "center",
+    marginVertical: 20,
   },
-  welcomeText: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-    textAlign: "center",
-    marginBottom: 12,
-  },
-  descriptionText: {
-    fontSize: 16,
-    color: "#4B5563",
-    textAlign: "center",
-    lineHeight: 24,
+  earthGlow: {
+    position: "absolute",
+    backgroundColor: 'rgba(59,130,246,0.07)',
   },
   actionSection: {
     gap: 16,
-    width: "100%",
+    alignItems: "center",
   },
   primaryButton: {
-    backgroundColor: "#2563EB",
-    borderRadius: 16,
+    backgroundColor: COLORS.secondary,
+    borderRadius: RADII.xl,
     paddingVertical: 18,
-    shadowColor: "#2563EB",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
+    paddingHorizontal: 28,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    width: "100%",
+    ...SHADOWS.button,
+    shadowColor: COLORS.secondary,
   },
   primaryButtonText: {
-    color: "#FFFFFF",
+    color: COLORS.textDark,
     fontSize: 18,
-    fontWeight: "bold",
-    textAlign: "center",
+    fontWeight: "800",
   },
-  secondaryButton: {
-    backgroundColor: "#F3F4F6",
-    borderRadius: 16,
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
+  secondaryAction: {
+    paddingVertical: 10,
   },
-  secondaryButtonText: {
-    color: "#374151",
-    fontSize: 18,
+  secondaryActionText: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
     fontWeight: "600",
-    textAlign: "center",
+    textDecorationLine: "underline",
   },
-  aiButton: {
-    backgroundColor: "#10B981",
-    borderRadius: 16,
-    paddingVertical: 18,
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
+  loginLink: {
+    marginTop: 10,
+    paddingVertical: 10,
   },
-  aiButtonText: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "600",
-    textAlign: "center",
+  loginLinkText: {
+    color: COLORS.textSecondary,
+    fontSize: 15,
   },
-  footer: {
+  signOutButton: {
+    marginTop: 8,
+    paddingVertical: 10,
+  },
+  signOutText: {
+    color: COLORS.textMuted,
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  arrowCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(0,0,0,0.1)",
     alignItems: "center",
+    justifyContent: "center",
+  },
+  arrowText: {
+    color: COLORS.textDark,
+    fontSize: 22,
+    fontWeight: "bold",
   },
   footerText: {
     fontSize: 12,
-    color: "#9CA3AF",
+    color: COLORS.textSecondary,
     fontWeight: "500",
+    marginTop: 10,
   },
 });

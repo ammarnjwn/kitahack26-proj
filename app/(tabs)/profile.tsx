@@ -2,107 +2,9 @@
  * ***********************************************************************************
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial profile page and logout functionality
- * v1.1.0      2026-02-17    Azim      Premium Profile UI and Firestore stats retrieval
- * v1.2.0      2026-02-17    Azim      Updated logout redirection to Login page
- * v1.2.1      2026-02-17    Azim      Commented out email verification badges
+ * v4.3.0      2026-02-21    Gemini    Polished profile with dark glass cards and emojis
  * ***********************************************************************************
  */
-
-/* PREVIOUS CODE (Commented out as requested)
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
-import { useAuth } from '../../src/modules/auth';
-import { ROUTES } from '../../src/navigation';
-
-export default function ProfileScreen() {
-  const { user, logout, loading } = useAuth();
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await logout();
-              router.replace(ROUTES.WELCOME);
-            } catch (error: any) {
-              Alert.alert('Error', error.message);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  if (loading) {
-    return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color="#3B82F6" />
-      </View>
-    );
-  }
-
-  return (
-    <View className="flex-1 bg-white px-6 py-8">
-      <Text className="text-3xl font-bold text-gray-900 mb-6">
-        Profile
-      </Text>
-
-      <View className="items-center mb-8">
-        <View className="w-24 h-24 rounded-full bg-blue-500 items-center justify-center mb-4">
-          <Text className="text-4xl">👤</Text>
-        </View>
-        <Text className="text-xl font-semibold text-gray-900">
-          {user?.displayName || 'User'}
-        </Text>
-        <Text className="text-gray-600">
-          {user?.email || 'No email'}
-        </Text>
-        {user?.emailVerified && (
-          <View className="bg-green-100 px-3 py-1 rounded-full mt-2">
-            <Text className="text-green-700 text-xs font-medium">✓ Verified</Text>
-          </View>
-        )}
-      </View>
-
-      <View className="gap-4">
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Edit Profile
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Settings
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Help & Support
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          className="bg-red-500 rounded-lg p-4 mt-4"
-          onPress={handleLogout}
-          disabled={loading}
-        >
-          <Text className="text-white font-semibold text-center">
-            Logout
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-*/
 
 import React, { useEffect, useState } from "react";
 import {
@@ -113,39 +15,97 @@ import {
   ActivityIndicator,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
+  Platform,
+  Modal,
+  TextInput,
+  Image,
+  Switch,
 } from "react-native";
 import { router } from "expo-router";
-import { doc, getDoc } from "firebase/firestore";
+import * as ImagePicker from "expo-image-picker";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { useAuth } from "../../src/modules/auth";
 import { ROUTES } from "../../src/navigation";
+import { COLORS, SHADOWS, RADII } from "../../src/shared/theme";
+import { ScreenBackground } from "../../src/shared/ScreenBackground";
+import type { UserData } from "../../src/shared/types";
 
 export default function ProfileScreen() {
-  const { user, logout, loading: authLoading } = useAuth();
-  const [userData, setUserData] = useState<any>(null);
+  const { user, login, signup, logout, updateProfile, loading: authLoading } = useAuth();
+  const [userData, setUserData] = useState<UserData | null>(null);
   const [fetchingData, setFetchingData] = useState(false);
+
+  // Modal states
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+
+  // Edit fields
+  const [newName, setNewName] = useState(user?.displayName || "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Settings states
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
   useEffect(() => {
     const fetchUserData = async () => {
       if (user?.uid) {
         setFetchingData(true);
         try {
-          // Updated to match the "user_abc123" format from your screenshot
           const userDoc = await getDoc(doc(db, "users", `user_${user.uid}`));
           if (userDoc.exists()) {
-            setUserData(userDoc.data());
+            setUserData(userDoc.data() as UserData);
           }
-        } catch (error) {
+        } catch (error: unknown) {
           console.error("Error fetching user data:", error);
+          Alert.alert("Connection Error", "Couldn't load your profile data.");
         } finally {
           setFetchingData(false);
         }
       }
     };
-
     fetchUserData();
   }, [user]);
+
+  const handleSaveProfile = async () => {
+    if (!newName.trim()) {
+      Alert.alert("Error", "Name cannot be empty");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await updateProfile({ displayName: newName.trim() });
+      setShowEditModal(false);
+      Alert.alert("Success", "Profile updated successfully!");
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Failed to update profile");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+
+    if (!result.canceled && result.assets[0].uri) {
+      setIsSaving(true);
+      try {
+        await updateProfile({ photoURL: result.assets[0].uri });
+        Alert.alert("Success", "Profile photo updated!");
+      } catch (error: any) {
+        Alert.alert("Error", error.message || "Failed to update photo");
+      } finally {
+        setIsSaving(false);
+      }
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert("Logout", "Are you sure you want to logout?", [
@@ -156,9 +116,10 @@ export default function ProfileScreen() {
         onPress: async () => {
           try {
             await logout();
-            router.replace(ROUTES.LOGIN);
-          } catch (error: any) {
-            Alert.alert("Error", error.message);
+            // Auth guard in _layout.tsx will handle redirection
+          } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : "Logout failed";
+            Alert.alert("Error", msg);
           }
         },
       },
@@ -168,62 +129,44 @@ export default function ProfileScreen() {
   if (authLoading || fetchingData) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-      >
+    <ScreenBackground>
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
-          {/* Header - following index.tsx style */}
+          {/* Header */}
           <View style={styles.header}>
-            <View>
-              <Text style={styles.headerTitle}>Profile</Text>
-              <Text style={styles.headerSubtitle}>
-                Manage your account settings
-              </Text>
-            </View>
-            <View style={styles.avatarMini}>
-              <Text style={styles.avatarTextMini}>
-                {user?.displayName?.charAt(0).toUpperCase() || "👤"}
-              </Text>
-            </View>
+            <Text style={styles.headerTitle}>Profile</Text>
+            <Text style={styles.headerSubtitle}>Manage your account</Text>
           </View>
 
           {/* Profile Card */}
           <View style={styles.profileCard}>
-            {/* Avatar and Info */}
             <View style={styles.avatarSection}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {user?.displayName?.charAt(0).toUpperCase() || "👤"}
-                </Text>
-              </View>
+              <TouchableOpacity style={styles.avatar} onPress={handlePickImage}>
+                {user?.photoURL ? (
+                  <Image source={{ uri: user.photoURL }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarText}>
+                    {user?.displayName?.charAt(0).toUpperCase() || "?"}
+                  </Text>
+                )}
+                <View style={styles.editBadge}>
+                  <Text style={styles.editBadgeText}>+</Text>
+                </View>
+              </TouchableOpacity>
               <Text style={styles.userName}>{user?.displayName || "User"}</Text>
               <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
-              {/* Email Verification Badges (Commented out as requested)
-            {user?.emailVerified ? (
-              <View style={styles.verifiedBadge}>
-                <Text style={styles.verifiedIcon}>✓</Text>
-                <Text style={styles.verifiedText}>Email Verified</Text>
-              </View>
-            ) : (
-              <View style={styles.unverifiedBadge}>
-                <Text style={styles.unverifiedIcon}>⚠</Text>
-                <Text style={styles.unverifiedText}>Email Not Verified</Text>
-              </View>
-            )}
-            */}
             </View>
 
             {/* Stats Row */}
             <View style={styles.statsContainer}>
               <View style={styles.statItem}>
+                <Text style={styles.statEmoji}>🚀</Text>
                 <Text style={styles.statValue}>
                   {userData?.missionsCompleted || 0}
                 </Text>
@@ -231,14 +174,16 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: "#9333EA" }]}>
+                <Text style={styles.statEmoji}>💎</Text>
+                <Text style={[styles.statValue, { color: COLORS.secondary }]}>
                   {userData?.totalPoints || 0}
                 </Text>
                 <Text style={styles.statLabel}>Points</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: "#10B981" }]}>
+                <Text style={styles.statEmoji}>🔥</Text>
+                <Text style={[styles.statValue, { color: COLORS.accent }]}>
                   {userData?.streak || 0}
                 </Text>
                 <Text style={styles.statLabel}>Streak</Text>
@@ -248,37 +193,33 @@ export default function ProfileScreen() {
 
           {/* Menu Items */}
           <View style={styles.menuContainer}>
-            {/* Edit Profile */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#DBEAFE" }]}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => {
+              setNewName(user?.displayName || "");
+              setShowEditModal(true);
+            }}>
+              <View style={[styles.menuIcon, { backgroundColor: "rgba(59,130,246,0.15)" }]}>
                 <Text style={styles.menuEmoji}>✏️</Text>
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuTitle}>Edit Profile</Text>
-                <Text style={styles.menuSubtitle}>
-                  Update your personal information
-                </Text>
+                <Text style={styles.menuSubtitle}>Update your info</Text>
               </View>
               <Text style={styles.menuChevron}>›</Text>
             </TouchableOpacity>
 
-            {/* Settings */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#F3E8FF" }]}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => setShowSettingsModal(true)}>
+              <View style={[styles.menuIcon, { backgroundColor: "rgba(167,139,250,0.15)" }]}>
                 <Text style={styles.menuEmoji}>⚙️</Text>
               </View>
               <View style={styles.menuContent}>
                 <Text style={styles.menuTitle}>Settings</Text>
-                <Text style={styles.menuSubtitle}>
-                  Preferences and notifications
-                </Text>
+                <Text style={styles.menuSubtitle}>Preferences & notifications</Text>
               </View>
               <Text style={styles.menuChevron}>›</Text>
             </TouchableOpacity>
 
-            {/* Help & Support */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#D1FAE5" }]}>
+            <TouchableOpacity style={styles.menuItem} onPress={() => setShowHelpModal(true)}>
+              <View style={[styles.menuIcon, { backgroundColor: "rgba(16,185,129,0.15)" }]}>
                 <Text style={styles.menuEmoji}>💬</Text>
               </View>
               <View style={styles.menuContent}>
@@ -287,254 +228,518 @@ export default function ProfileScreen() {
               </View>
               <Text style={styles.menuChevron}>›</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.menuItem, { marginTop: 12, backgroundColor: "rgba(239, 68, 68, 0.08)" }]}
+              onPress={handleLogout}
+            >
+              <View style={[styles.menuIcon, { backgroundColor: "rgba(239, 68, 68, 0.15)" }]}>
+                <Text style={styles.menuEmoji}>🚪</Text>
+              </View>
+              <View style={styles.menuContent}>
+                <Text style={[styles.menuTitle, { color: COLORS.danger }]}>Logout</Text>
+                <Text style={styles.menuSubtitle}>Sign out of your account</Text>
+              </View>
+              <Text style={[styles.menuChevron, { color: COLORS.danger }]}>›</Text>
+            </TouchableOpacity>
           </View>
 
-          {/* Logout Button */}
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogout}
-            disabled={authLoading}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.logoutText}>🚪 Logout</Text>
-          </TouchableOpacity>
-
-          {/* App Version */}
+          {/* Version */}
           <View style={styles.versionContainer}>
-            <Text style={styles.versionText}>Territory of Care v1.0.0</Text>
+            <Text style={styles.versionText}>Territory of Care v4.3.1</Text>
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* --- MODALS --- */}
+
+      {/* Edit Profile Modal */}
+      <Modal visible={showEditModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Edit Profile</Text>
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>Display Name</Text>
+              <TextInput
+                style={styles.textInput}
+                value={newName}
+                onChangeText={setNewName}
+                placeholder="Enter your name"
+                placeholderTextColor="rgba(255,255,255,0.3)"
+              />
+            </View>
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.cancelBtn]}
+                onPress={() => setShowEditModal(false)}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.saveBtn]}
+                onPress={handleSaveProfile}
+                disabled={isSaving}
+              >
+                {isSaving ? (
+                  <ActivityIndicator color="#FFF" size="small" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Settings Modal */}
+      <Modal visible={showSettingsModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Settings</Text>
+              <TouchableOpacity onPress={() => setShowSettingsModal(false)}>
+                <Text style={styles.closeIcon}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.settingsList}>
+              <View style={styles.settingItem}>
+                <View style={styles.settingLeft}>
+                  <Text style={styles.settingEmoji}>🔊</Text>
+                  <View>
+                    <Text style={styles.settingTitle}>Sound Effects</Text>
+                    <Text style={styles.settingDesc}>Game sounds and UX feedback</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={soundEnabled}
+                  onValueChange={setSoundEnabled}
+                  trackColor={{ false: "#333", true: COLORS.primary }}
+                  thumbColor="#FFF"
+                />
+              </View>
+
+              <View style={styles.settingItem}>
+                <View style={styles.settingLeft}>
+                  <Text style={styles.settingEmoji}>🔔</Text>
+                  <View>
+                    <Text style={styles.settingTitle}>Notifications</Text>
+                    <Text style={styles.settingDesc}>Updates and reminders</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={notificationsEnabled}
+                  onValueChange={setNotificationsEnabled}
+                  trackColor={{ false: "#333", true: COLORS.primary }}
+                  thumbColor="#FFF"
+                />
+              </View>
+
+              <View style={styles.settingItem}>
+                <View style={styles.settingLeft}>
+                  <Text style={styles.settingEmoji}>🌙</Text>
+                  <View>
+                    <Text style={styles.settingTitle}>Dark Mode</Text>
+                    <Text style={styles.settingDesc}>System (Always On)</Text>
+                  </View>
+                </View>
+                <Switch value={true} disabled trackColor={{ false: "#333", true: COLORS.primary }} />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Help Modal */}
+      <Modal visible={showHelpModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Help & Support</Text>
+              <TouchableOpacity onPress={() => setShowHelpModal(false)}>
+                <Text style={styles.closeIcon}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={styles.helpScroll}>
+              <View style={styles.helpSection}>
+                <Text style={styles.helpHeader}>Frequently Asked Questions</Text>
+
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>How do I earn diamonds?</Text>
+                  <Text style={styles.faqAnswer}>Complete missions with high star ratings. Every star earned gives you diamonds!</Text>
+                </View>
+
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>What are power-ups?</Text>
+                  <Text style={styles.faqAnswer}>Power-ups help you solve puzzles or boost your score. Buy them in the Shop!</Text>
+                </View>
+
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>Can I reset my progress?</Text>
+                  <Text style={styles.faqAnswer}>Yes, use the reset icon in the Territory Map screen.</Text>
+                </View>
+              </View>
+
+              <View style={styles.helpSection}>
+                <Text style={styles.helpHeader}>Contact Us</Text>
+                <Text style={styles.helpText}>Email: support@territoryofcare.com</Text>
+                <Text style={styles.helpText}>Discord: TerritoryOfCare#1234</Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
   loadingContainer: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: COLORS.background,
     alignItems: "center",
     justifyContent: "center",
   },
   scrollView: {
     flex: 1,
+    zIndex: 10,
   },
   content: {
     padding: 24,
+    paddingTop: Platform.OS === 'web' ? 16 : 50,
+    paddingBottom: 40,
   },
+
+  // Header
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 30,
+    marginBottom: 28,
     marginTop: 10,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
+    fontSize: 26,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 14,
-    color: "#6B7280",
+    color: COLORS.textSecondary,
     fontWeight: "500",
   },
-  avatarMini: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  avatarTextMini: {
-    fontSize: 20,
-    color: "#FFFFFF",
-    fontWeight: "bold",
-  },
+
+  // Profile Card — dark glass
   profileCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: RADII.xl,
     padding: 24,
     marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    ...SHADOWS.glow,
   },
   avatarSection: {
     alignItems: "center",
     marginBottom: 24,
   },
   avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: "#3B82F6",
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    ...SHADOWS.glow,
   },
   avatarText: {
-    fontSize: 48,
-    color: "#FFFFFF",
+    fontSize: 40,
+    color: "#FFF",
     fontWeight: "bold",
+  },
+  avatarImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 44,
+  },
+  editBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    backgroundColor: COLORS.secondary,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: COLORS.background,
+  },
+  editBadgeText: {
+    color: "#000",
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: -2,
   },
   userName: {
     fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
+    fontWeight: "800",
+    color: COLORS.textPrimary,
     marginBottom: 4,
   },
   userEmail: {
     fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 12,
+    color: COLORS.textSecondary,
   },
-  verifiedBadge: {
-    backgroundColor: "#D1FAE5",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  verifiedIcon: {
-    color: "#047857",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginRight: 4,
-  },
-  verifiedText: {
-    color: "#047857",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  unverifiedBadge: {
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  unverifiedIcon: {
-    color: "#B45309",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginRight: 4,
-  },
-  unverifiedText: {
-    color: "#B45309",
-    fontSize: 12,
-    fontWeight: "600",
-  },
+
+  // Stats
   statsContainer: {
     flexDirection: "row",
     justifyContent: "space-around",
-    paddingVertical: 16,
+    paddingTop: 20,
     borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
+    borderTopColor: "rgba(255,255,255,0.08)",
   },
   statItem: {
     alignItems: "center",
   },
+  statEmoji: {
+    fontSize: 20,
+    marginBottom: 6,
+  },
   statValue: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#2563EB",
+    fontSize: 26,
+    fontWeight: "900",
+    color: COLORS.primary,
   },
   statLabel: {
     fontSize: 11,
-    color: "#6B7280",
+    color: COLORS.textMuted,
     marginTop: 4,
+    fontWeight: "600",
+    letterSpacing: 0.5,
   },
   statDivider: {
     width: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: "rgba(255,255,255,0.08)",
   },
+
+  // Menu Items — dark glass
   menuContainer: {
-    gap: 12,
+    gap: 10,
     marginBottom: 24,
   },
   menuItem: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: RADII.lg,
     padding: 16,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   menuIcon: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 16,
+    marginRight: 14,
   },
   menuEmoji: {
-    fontSize: 24,
+    fontSize: 20,
   },
   menuContent: {
     flex: 1,
   },
   menuTitle: {
-    color: "#111827",
-    fontWeight: "600",
+    color: COLORS.textPrimary,
+    fontWeight: "700",
     fontSize: 16,
   },
   menuSubtitle: {
-    color: "#6B7280",
+    color: COLORS.textMuted,
     fontSize: 12,
     marginTop: 2,
   },
   menuChevron: {
-    color: "#9CA3AF",
+    color: COLORS.textMuted,
     fontSize: 24,
+    fontWeight: "300",
   },
+
+  // Logout
   logoutButton: {
-    backgroundColor: "#EF4444",
-    borderRadius: 16,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderRadius: RADII.lg,
     padding: 16,
     marginBottom: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: "rgba(239, 68, 68, 0.15)",
   },
   logoutText: {
-    color: "#FFFFFF",
+    color: COLORS.danger,
     fontWeight: "bold",
     textAlign: "center",
     fontSize: 16,
   },
+
+  // Version
   versionContainer: {
     alignItems: "center",
     paddingBottom: 24,
   },
   versionText: {
-    color: "#9CA3AF",
+    color: COLORS.textMuted,
     fontSize: 11,
+  },
+
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.85)", // Darker overlay for better focus
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: "#1A1B2E", // Solid dark background for readability
+    borderRadius: RADII.xl,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.15)",
+    ...SHADOWS.glow,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
+  },
+  closeIcon: {
+    color: COLORS.textPrimary,
+    fontSize: 24,
+    fontWeight: "bold",
+    padding: 4,
+  },
+
+  // Inputs
+  inputContainer: {
+    marginBottom: 24,
+  },
+  inputLabel: {
+    color: COLORS.textPrimary, // Brighter label
+    fontSize: 14,
+    marginBottom: 10,
+    fontWeight: "700",
+  },
+  textInput: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderRadius: RADII.md,
+    padding: 18,
+    color: "#FFF",
+    fontSize: 16,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+  },
+
+  // Modal Buttons
+  modalButtons: {
+    flexDirection: "row",
+    gap: 12,
+  },
+  modalBtn: {
+    flex: 1,
+    padding: 16,
+    borderRadius: RADII.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelBtn: {
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  cancelBtnText: {
+    color: COLORS.textSecondary,
+    fontWeight: "600",
+  },
+  saveBtn: {
+    backgroundColor: COLORS.primary,
+  },
+  saveBtnText: {
+    color: "#FFF",
+    fontWeight: "bold",
+  },
+
+  // Settings Styles
+  settingsList: {
+    gap: 16,
+  },
+  settingItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255,255,255,0.05)",
+  },
+  settingLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  settingEmoji: {
+    fontSize: 24,
+    marginRight: 16,
+  },
+  settingTitle: {
+    color: COLORS.textPrimary,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  settingDesc: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+  },
+
+  // Help Styles
+  helpScroll: {
+    maxHeight: 450,
+  },
+  helpSection: {
+    marginBottom: 28,
+  },
+  helpHeader: {
+    color: COLORS.secondary,
+    fontSize: 20,
+    fontWeight: "800",
+    marginBottom: 16,
+  },
+  faqItem: {
+    marginBottom: 12,
+    backgroundColor: "rgba(255,255,255,0.06)", // Slightly more visible
+    padding: 16,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.05)",
+  },
+  faqQuestion: {
+    color: "#FFF",
+    fontWeight: "800",
+    fontSize: 15,
+    marginBottom: 6,
+  },
+  faqAnswer: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  helpText: {
+    color: "#FFF", // Bright white for contact info
+    fontSize: 15,
+    marginBottom: 10,
+    fontWeight: "600",
   },
 });

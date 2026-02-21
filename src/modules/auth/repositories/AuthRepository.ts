@@ -15,7 +15,7 @@ import {
   User as FirebaseUser,
   onAuthStateChanged,
 } from "firebase/auth";
-import { setDoc, doc, serverTimestamp } from "firebase/firestore";
+import { setDoc, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import * as Crypto from "expo-crypto";
 import { auth, db } from "../../../config/firebase/config";
 import { User, LoginCredentials, SignupCredentials } from "../models/User";
@@ -113,6 +113,28 @@ export class AuthRepository {
       await signOut(auth);
     } catch (error: any) {
       throw new Error("Failed to logout. Please try again.");
+    }
+  }
+
+  /**
+   * Update user profile (name and photo)
+   */
+  static async updateUserProfile(uid: string, data: { displayName?: string; photoURL?: string }): Promise<void> {
+    try {
+      const currentUser = auth.currentUser;
+      if (!currentUser) throw new Error("No authenticated user found");
+
+      // 1. Update Firebase Auth Profile
+      await updateProfile(currentUser, data);
+
+      // 2. Update Firestore User Document
+      const userRef = doc(db, "users", `user_${uid}`);
+      await updateDoc(userRef, {
+        ...data,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error: any) {
+      throw this.handleAuthError(error);
     }
   }
 
