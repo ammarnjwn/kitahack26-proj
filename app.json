@@ -30,7 +30,14 @@
       "bundler": "metro"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "This app uses the camera to complete photo missions for the Territory of Care game.",
+          "photosPermission": "This app uses your photos to complete photo missions when you choose to pick an image."
+        }
+      ]
     ]
   }
 }

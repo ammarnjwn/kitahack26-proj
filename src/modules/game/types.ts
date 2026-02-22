@@ -26,7 +26,7 @@ export interface Mission {
     stars: number; // 0-3
 }
 
-/** A territory region on the map (contains 3 missions) */
+/** A territory region on the map (e.g. Greenwood has 15 missions; others have 3) */
 export interface Territory {
     id: string;
     name: string;
@@ -59,12 +59,40 @@ export interface LeaderboardEntry {
     territoriesClaimed: number;
 }
 
+// ─── MULTIPLAYER ROOMS (each player has their own colour) ─────────────────────
+
+/** One colour per player slot (up to 4 players). Each player gets their own colour. */
+export const PLAYER_COLORS = [
+    '#3B82F6', // Player 1 — blue
+    '#10B981', // Player 2 — green
+    '#F59E0B', // Player 3 — amber
+    '#EC4899', // Player 4 — pink
+] as const;
+
+export type PlayerColor = (typeof PLAYER_COLORS)[number];
+
+/** A player in a game room (with their assigned colour) */
+export interface PlayerInRoom {
+    uid: string;
+    displayName: string;
+    /** This player's colour — each player has their own */
+    color: string;
+}
+
+/** Multiplayer game room (lobby) */
+export interface GameRoom {
+    code: string;
+    hostId: string;
+    status: 'waiting' | 'playing';
+    players: PlayerInRoom[];
+}
+
 // ─── XP / LEVEL CONSTANTS ──────────────────────────────────────────
 
 /** XP awarded per star earned */
 export const XP_PER_STAR = 50;
 
-/** Bonus XP for claiming a territory (all 3 missions done) */
+/** Bonus XP for claiming a territory (all missions in that territory done) */
 export const XP_TERRITORY_BONUS = 150;
 
 /** Level thresholds — XP needed to reach each level */

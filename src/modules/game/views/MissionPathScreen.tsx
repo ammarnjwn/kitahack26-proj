@@ -11,7 +11,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../modules/auth';
 import { loadOrCreateGame, completeMission, useInventoryItem } from '../gameService';
 import { GameState, XP_PER_STAR, DIAMONDS_PER_STAR } from '../types';
-import { analyzeImage } from '../../../shared/services/ai';
+import * as ImagePicker from 'expo-image-picker';
+import { analyzeImage, generatePhotoMissionForTerritory, type GeneratedPhotoMission } from '../../../shared/services/ai';
 import { COLORS, RADII } from '../../../shared/theme';
 import { ScreenBackground } from '../../../shared/ScreenBackground';
 
@@ -38,17 +39,28 @@ const SDG_THEME: Record<string, { main: string; light: string }> = {
 
 const getPos = (i: number) => [0, 1, -1][i % 3];
 
-export default function MissionPathScreen() {
+export interface MissionPathModalProps {
+    territoryIndex: number;
+    game: GameState;
+    onClose: () => void;
+    onGameUpdate: (g: GameState) => void;
+}
+
+export default function MissionPathScreen({ modalProps }: { modalProps?: MissionPathModalProps } = {}) {
     const { territoryIndex: tIdx } = useLocalSearchParams<{ territoryIndex: string }>();
-    const territoryIndex = parseInt(tIdx || '0', 10);
+    const territoryIndex = modalProps ? modalProps.territoryIndex : parseInt(tIdx || '0', 10);
     const { user } = useAuth();
-    const [game, setGame] = useState<GameState | null>(null);
+    const [game, setGameState] = useState<GameState | null>(modalProps?.game ?? null);
+    const setGame = (g: GameState | null) => {
+        setGameState(g);
+        if (g && modalProps?.onGameUpdate) modalProps.onGameUpdate(g);
+    };
     const [selectedMission, setSelectedMission] = useState<number | null>(null);
     const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
     const [showResult, setShowResult] = useState(false);
     const [isCorrect, setIsCorrect] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!modalProps);
     const [quizAttempts, setQuizAttempts] = useState(0);
     const [earnedStars, setEarnedStars] = useState(0);
 
@@ -58,8 +70,13 @@ export default function MissionPathScreen() {
     const [photoClueText, setPhotoClueText] = useState<string | null>(null);
     const [starShieldActive, setStarShieldActive] = useState(false);
     const [scoreBoosterActive, setScoreBoosterActive] = useState(false);
+    const [generatedPhotoMission, setGeneratedPhotoMission] = useState<GeneratedPhotoMission | null>(null);
+    const [photoMissionLoading, setPhotoMissionLoading] = useState(false);
 
-    useEffect(() => { loadGame(); }, [user?.uid]);
+    useEffect(() => {
+        if (modalProps) return;
+        loadGame();
+    }, [user?.uid, modalProps]);
 
     const loadGame = async () => {
         if (!user?.uid) return;
@@ -68,6 +85,8 @@ export default function MissionPathScreen() {
         catch (e: any) { Alert.alert('Error', e.message); }
         setLoading(false);
     };
+
+    const handleBack = modalProps ? () => modalProps.onClose() : () => router.back();
 
     if (loading || !game) {
         return (
@@ -115,7 +134,8 @@ export default function MissionPathScreen() {
         if (!user?.uid || selectedMission === null || photoClueText) return;
         if (!inventory.photo_clue) { Alert.alert('No Clues', 'Buy Photo Clues from the Shop! 💎'); return; }
         const m = missions[selectedMission];
-        setPhotoClueText(`Look for: ${m.targetObject}. Tip: Try to get a clear, close-up shot!`);
+        const target = (m.type === 'photo' && generatedPhotoMission ? generatedPhotoMission.targetObject : m.targetObject) || m.targetObject;
+        setPhotoClueText(`Look for: ${target}. Tip: Try to get a clear, close-up shot!`);
         try { setGame(await useInventoryItem(user.uid, game, 'photo_clue')); }
         catch (e: any) { Alert.alert('Error', e.message); }
     };
@@ -165,15 +185,26 @@ export default function MissionPathScreen() {
     const handlePhotoChallenge = async () => {
         if (selectedMission === null || !user?.uid) return;
         try {
-            const IP = require('expo-image-picker');
-            const result = await IP.launchCameraAsync({ mediaTypes: ['images'], base64: true, quality: 0.5 });
+            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            if (status !== 'granted') {
+                Alert.alert(
+                    'Camera access needed',
+                    'Please allow camera access in your device settings to take a photo for this mission.',
+                    [{ text: 'OK' }],
+                );
+                return;
+            }
+            const result = Platform.OS === 'web'
+                ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.5 })
+                : await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], base64: true, quality: 0.5 });
             if (result.canceled) return;
             setSubmitting(true);
             const m = missions[selectedMission];
+            const target = (m.type === 'photo' && generatedPhotoMission ? generatedPhotoMission.targetObject : m.targetObject) || m.targetObject;
             const { base64 } = result.assets[0];
             if (!base64) { Alert.alert('Error', 'Failed to capture'); setSubmitting(false); return; }
 
-            const prompt = `Evaluate this photo for a sustainability game mission. Target: "${m.targetObject}"
+            const prompt = `Evaluate this photo for a sustainability game mission. Target: "${target}"
 Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
 
             const v = await analyzeImage(base64, prompt);
@@ -188,7 +219,6 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
             }
             setSubmitting(false);
         } catch {
-            setSubmitting(true);
             const stars = 1; setEarnedStars(stars);
             setGame(await completeMission(user!.uid, game, territoryIndex, selectedMission!, stars));
             setIsCorrect(true); setShowResult(true); setSubmitting(false);
@@ -201,11 +231,26 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
             return;
         }
         setSelectedMission(null); setSelectedAnswer(null); setShowResult(false);
+        setGeneratedPhotoMission(null); setPhotoMissionLoading(false);
         setQuizAttempts(0); setEarnedStars(0);
-        if (showResult && isCorrect && missions.every(m => m.completed)) router.back();
+        if (showResult && isCorrect && missions.every(m => m.completed)) handleBack();
     };
 
     const activeMission = selectedMission !== null ? missions[selectedMission] : null;
+
+    useEffect(() => {
+        if (selectedMission === null || !territory || activeMission?.type !== 'photo') return;
+        setGeneratedPhotoMission(null);
+        setPhotoMissionLoading(true);
+        generatePhotoMissionForTerritory(territory.name, territory.sdgType)
+            .then(setGeneratedPhotoMission)
+            .catch(() => {})
+            .finally(() => setPhotoMissionLoading(false));
+    }, [selectedMission, territory?.name, territory?.sdgType, activeMission?.type]);
+
+    const displayMission = activeMission?.type === 'photo' && generatedPhotoMission
+        ? { ...activeMission, title: generatedPhotoMission.title, instruction: generatedPhotoMission.instruction, targetObject: generatedPhotoMission.targetObject, lesson: generatedPhotoMission.lesson }
+        : activeMission;
 
     // ── Connector rendering ──
     const lineColor = (active: boolean) => active ? theme.main + '60' : 'rgba(255,255,255,0.10)';
@@ -257,21 +302,14 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
             <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
                 <View style={styles.content}>
                     {/* Back */}
-                    <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                    <TouchableOpacity style={styles.backBtn} onPress={handleBack}>
                         <View style={styles.backCircle}><Text style={styles.backArrow}>‹</Text></View>
                     </TouchableOpacity>
 
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <Text style={styles.headerEmoji}>{territory.emoji}</Text>
-                        <Text style={styles.headerName}>{territory.name}</Text>
-                        <View style={[styles.sdgBadge, { backgroundColor: theme.light }]}>
-                            <Text style={[styles.sdgBadgeText, { color: theme.main }]}>{territory.sdgType}</Text>
-                        </View>
-                    </View>
+                    {/* Territory labels (name, tiles) live on game-setup map only — no header here */}
 
                     {/* ═══ PATH AREA ═══ */}
-                    <View style={{ height: totalNodes * NODE_SPACING + 40, position: 'relative' }}>
+                    <View style={{ height: totalNodes * NODE_SPACING + 40, position: 'relative', marginTop: 16 }}>
 
                         {/* Step connectors (rendered first = behind tiles) */}
                         {missions.map((m, i) => {
@@ -359,9 +397,9 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
                                     <View style={[styles.modalIconCircle, { backgroundColor: theme.main }]}>
                                         <Text style={styles.modalIconEmoji}>{activeMission.type === 'photo' ? '📷' : '📝'}</Text>
                                     </View>
-                                    <Text style={styles.modalTitle}>{activeMission.title}</Text>
+                                    <Text style={styles.modalTitle}>{(displayMission ?? activeMission).title}</Text>
                                 </View>
-                                <Text style={styles.modalInstruction}>{activeMission.instruction}</Text>
+                                <Text style={styles.modalInstruction}>{(displayMission ?? activeMission).instruction}</Text>
 
                                 {activeMission.type === 'quiz' && activeMission.question && (
                                     <View style={styles.quizArea}>
@@ -405,8 +443,15 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
 
                                 {activeMission.type === 'photo' && (
                                     <View style={styles.photoArea}>
+                                        {photoMissionLoading ? (
+                                            <View style={styles.photoTarget}>
+                                                <ActivityIndicator color="#FFF" size="large" />
+                                                <Text style={[styles.photoTargetText, { marginTop: 12 }]}>Generating your mission...</Text>
+                                            </View>
+                                        ) : (
+                                            <>
                                         <View style={styles.photoTarget}>
-                                            <Text style={styles.photoTargetText}>Find & Snap: <Text style={{ fontWeight: '800', color: '#FFF' }}>{activeMission.targetObject}</Text></Text>
+                                            <Text style={styles.photoTargetText}>Find & Snap: <Text style={{ fontWeight: '800', color: '#FFF' }}>{(displayMission ?? activeMission).targetObject}</Text></Text>
                                         </View>
                                         {photoClueText && <View style={styles.clueBox}><Text style={styles.clueBoxText}>{photoClueText}</Text></View>}
                                         <View style={styles.powerUpRow}>
@@ -419,9 +464,11 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
                                                 <Text style={styles.powerUpLabel}>Boost</Text>
                                             </TouchableOpacity>
                                         </View>
-                                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: theme.main }]} onPress={handlePhotoChallenge} disabled={submitting}>
+                                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: theme.main }]} onPress={handlePhotoChallenge} disabled={submitting || photoMissionLoading}>
                                             {submitting ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.actionBtnText, { color: '#FFF' }]}>CAMERA</Text>}
                                         </TouchableOpacity>
+                                            </>
+                                        )}
                                     </View>
                                 )}
 

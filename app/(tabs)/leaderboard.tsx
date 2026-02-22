@@ -3,11 +3,10 @@
  */
 import React, { useEffect, useState } from 'react';
 import {
-    View, Text, ScrollView, StyleSheet, ActivityIndicator, Platform,
+    View, Text, ScrollView, ActivityIndicator, Platform,
 } from 'react-native';
 import { useAuth } from '../../src/modules/auth';
 import { getLeaderboard } from '../../src/modules/game/gameService';
-import { COLORS, RADII } from '../../src/shared/theme';
 import { ScreenBackground } from '../../src/shared/ScreenBackground';
 
 export default function LeaderboardScreen() {
@@ -34,101 +33,118 @@ export default function LeaderboardScreen() {
 
     return (
         <ScreenBackground>
-            <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                <View style={styles.content}>
-                    <Text style={styles.title}>🏆 Leaderboard</Text>
-                    <Text style={styles.subtitle}>Top Territory Claimers</Text>
+            <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+                <View
+                    className="p-6 pb-10"
+                    style={{ paddingTop: Platform.OS === 'web' ? 16 : 56 }}
+                >
+                    <Text className="text-[28px] font-extrabold text-white mb-1">
+                        🏆 Leaderboard
+                    </Text>
+                    <Text className="text-sm text-text-secondary mb-7">
+                        Top Territory Claimers
+                    </Text>
 
                     {loading ? (
-                        <View style={styles.loadingCenter}>
-                            <ActivityIndicator color={COLORS.primary} size="large" />
+                        <View className="items-center justify-center mt-14">
+                            <ActivityIndicator color="#3B82F6" size="large" />
                         </View>
                     ) : entries.length === 0 ? (
-                        <View style={styles.emptyCard}>
-                            <Text style={styles.emptyEmoji}>🌍</Text>
-                            <Text style={styles.emptyTitle}>No games yet!</Text>
-                            <Text style={styles.emptyText}>
+                        <View className="bg-white/[0.06] rounded-2xl p-10 items-center gap-3 border border-white/[0.06]">
+                            <Text className="text-5xl">🌍</Text>
+                            <Text className="text-xl font-extrabold text-white">
+                                No games yet!
+                            </Text>
+                            <Text className="text-sm text-muted text-center">
                                 Play Territory of Care to appear on the leaderboard
                             </Text>
                         </View>
                     ) : (
                         <>
-                            {/* Top 3 Podium */}
                             {entries.length >= 3 && (
-                                <View style={styles.podium}>
-                                    {/* 2nd */}
-                                    <View style={styles.podiumSpot}>
-                                        <View style={[styles.podiumAvatar, styles.podiumSilver]}>
-                                            <Text style={styles.podiumInitial}>
+                                <View className="flex-row justify-center items-end mb-8 gap-3">
+                                    <View className="items-center flex-1">
+                                        <View className="w-[52px] h-[52px] rounded-full items-center justify-center border-[3px] border-slate-400 bg-slate-400/15">
+                                            <Text className="text-[22px] font-extrabold text-white">
                                                 {entries[1]?.displayName?.charAt(0) || '?'}
                                             </Text>
                                         </View>
-                                        <Text style={styles.podiumMedal}>🥈</Text>
-                                        <Text style={styles.podiumName} numberOfLines={1}>
+                                        <Text className="text-xl mt-1">🥈</Text>
+                                        <Text className="text-[13px] font-bold text-white mt-1" numberOfLines={1}>
                                             {entries[1]?.displayName?.split(' ')[0] || 'Player'}
                                         </Text>
-                                        <Text style={styles.podiumScore}>{entries[1]?.territoryPoints || 0}</Text>
-                                        <View style={[styles.podiumBar, styles.podiumBarSilver]} />
+                                        <Text className="text-base font-extrabold text-text-secondary">
+                                            {entries[1]?.territoryPoints || 0}
+                                        </Text>
+                                        <View className="w-full h-10 rounded-lg mt-2 bg-slate-400/15" />
                                     </View>
 
-                                    {/* 1st */}
-                                    <View style={styles.podiumSpot}>
-                                        <View style={[styles.podiumAvatar, styles.podiumGold]}>
-                                            <Text style={styles.podiumInitial}>
+                                    <View className="items-center flex-1">
+                                        <View className="w-[52px] h-[52px] rounded-full items-center justify-center border-[3px] border-secondary bg-secondary/15">
+                                            <Text className="text-[22px] font-extrabold text-white">
                                                 {entries[0]?.displayName?.charAt(0) || '?'}
                                             </Text>
                                         </View>
-                                        <Text style={styles.podiumMedal}>🥇</Text>
-                                        <Text style={[styles.podiumName, { color: COLORS.secondary }]} numberOfLines={1}>
+                                        <Text className="text-xl mt-1">🥇</Text>
+                                        <Text className="text-[13px] font-bold text-secondary mt-1" numberOfLines={1}>
                                             {entries[0]?.displayName?.split(' ')[0] || 'Player'}
                                         </Text>
-                                        <Text style={[styles.podiumScore, { color: COLORS.secondary }]}>
+                                        <Text className="text-base font-extrabold text-secondary">
                                             {entries[0]?.territoryPoints || 0}
                                         </Text>
-                                        <View style={[styles.podiumBar, styles.podiumBarGold]} />
+                                        <View className="w-full h-[60px] rounded-lg mt-2 bg-secondary/20" />
                                     </View>
 
-                                    {/* 3rd */}
-                                    <View style={styles.podiumSpot}>
-                                        <View style={[styles.podiumAvatar, styles.podiumBronze]}>
-                                            <Text style={styles.podiumInitial}>
+                                    <View className="items-center flex-1">
+                                        <View className="w-[52px] h-[52px] rounded-full items-center justify-center border-[3px] border-amber-700 bg-amber-700/15">
+                                            <Text className="text-[22px] font-extrabold text-white">
                                                 {entries[2]?.displayName?.charAt(0) || '?'}
                                             </Text>
                                         </View>
-                                        <Text style={styles.podiumMedal}>🥉</Text>
-                                        <Text style={styles.podiumName} numberOfLines={1}>
+                                        <Text className="text-xl mt-1">🥉</Text>
+                                        <Text className="text-[13px] font-bold text-white mt-1" numberOfLines={1}>
                                             {entries[2]?.displayName?.split(' ')[0] || 'Player'}
                                         </Text>
-                                        <Text style={styles.podiumScore}>{entries[2]?.territoryPoints || 0}</Text>
-                                        <View style={[styles.podiumBar, styles.podiumBarBronze]} />
+                                        <Text className="text-base font-extrabold text-text-secondary">
+                                            {entries[2]?.territoryPoints || 0}
+                                        </Text>
+                                        <View className="w-full h-7 rounded-lg mt-2 bg-amber-700/15" />
                                     </View>
                                 </View>
                             )}
 
-                            {/* Full list */}
-                            <View style={styles.listContainer}>
+                            <View className="gap-1.5">
                                 {entries.map((entry, index) => {
                                     const isMe = entry.uid === user?.uid;
                                     return (
-                                        <View key={entry.uid} style={[styles.listRow, isMe && styles.listRowMe]}>
-                                            <Text style={styles.rank}>
+                                        <View
+                                            key={entry.uid}
+                                            className={`flex-row items-center gap-3 rounded-2xl p-3.5 border ${
+                                                isMe ? 'bg-primary/10 border-primary/15' : 'bg-white/[0.05] border-white/[0.04]'
+                                            }`}
+                                        >
+                                            <Text className="text-base font-bold text-muted w-7 text-center">
                                                 {index < 3 ? medals[index] : `${index + 1}`}
                                             </Text>
-                                            <View style={styles.listAvatar}>
-                                                <Text style={styles.listInitial}>
+                                            <View className="w-[38px] h-[38px] rounded-full bg-white/10 items-center justify-center">
+                                                <Text className="text-base font-bold text-white">
                                                     {entry.displayName?.charAt(0) || '?'}
                                                 </Text>
                                             </View>
-                                            <View style={styles.listInfo}>
-                                                <Text style={[styles.listName, isMe && styles.listNameMe]}>
+                                            <View className="flex-1">
+                                                <Text
+                                                    className={`text-[15px] font-semibold ${isMe ? 'text-primary' : 'text-white'}`}
+                                                >
                                                     {entry.displayName || 'Player'}
                                                     {isMe ? ' (You)' : ''}
                                                 </Text>
-                                                <Text style={styles.listSub}>
+                                                <Text className="text-[11px] text-muted mt-0.5">
                                                     {entry.territoriesClaimed || 0} territories claimed
                                                 </Text>
                                             </View>
-                                            <Text style={[styles.listPoints, isMe && styles.listPointsMe]}>
+                                            <Text
+                                                className={`text-lg font-extrabold ${isMe ? 'text-primary' : 'text-text-secondary'}`}
+                                            >
                                                 {entry.territoryPoints || 0}
                                             </Text>
                                         </View>
@@ -142,67 +158,3 @@ export default function LeaderboardScreen() {
         </ScreenBackground>
     );
 }
-
-const styles = StyleSheet.create({
-    scrollView: { flex: 1, zIndex: 10 },
-    content: {
-        padding: 24, paddingTop: Platform.OS === 'web' ? 16 : 56, paddingBottom: 40,
-    },
-    title: { fontSize: 28, fontWeight: '800', color: '#FFF', marginBottom: 4 },
-    subtitle: { fontSize: 14, color: COLORS.textSecondary, marginBottom: 28 },
-    loadingCenter: { alignItems: 'center', justifyContent: 'center', marginTop: 60 },
-
-    emptyCard: {
-        backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: RADII.xl,
-        padding: 40, alignItems: 'center', gap: 12,
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
-    },
-    emptyEmoji: { fontSize: 48 },
-    emptyTitle: { fontSize: 20, fontWeight: '800', color: '#FFF' },
-    emptyText: { fontSize: 14, color: COLORS.textMuted, textAlign: 'center' },
-
-    podium: {
-        flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end',
-        marginBottom: 32, gap: 12,
-    },
-    podiumSpot: { alignItems: 'center', flex: 1 },
-    podiumAvatar: {
-        width: 52, height: 52, borderRadius: 26,
-        alignItems: 'center', justifyContent: 'center', borderWidth: 3,
-    },
-    podiumGold: { borderColor: '#FFC857', backgroundColor: 'rgba(255,200,87,0.15)' },
-    podiumSilver: { borderColor: '#94A3B8', backgroundColor: 'rgba(148,163,184,0.15)' },
-    podiumBronze: { borderColor: '#CD7F32', backgroundColor: 'rgba(205,127,50,0.15)' },
-    podiumInitial: { fontSize: 22, fontWeight: '800', color: '#FFF' },
-    podiumMedal: { fontSize: 20, marginTop: 4 },
-    podiumName: { fontSize: 13, fontWeight: '700', color: '#FFF', marginTop: 4 },
-    podiumScore: { fontSize: 16, fontWeight: '800', color: COLORS.textSecondary },
-    podiumBar: { width: '100%', borderRadius: 8, marginTop: 8 },
-    podiumBarGold: { height: 60, backgroundColor: 'rgba(255,200,87,0.2)' },
-    podiumBarSilver: { height: 40, backgroundColor: 'rgba(148,163,184,0.15)' },
-    podiumBarBronze: { height: 28, backgroundColor: 'rgba(205,127,50,0.15)' },
-
-    listContainer: { gap: 6 },
-    listRow: {
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-        backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: RADII.lg,
-        padding: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.04)',
-    },
-    listRowMe: {
-        backgroundColor: 'rgba(59,130,246,0.08)',
-        borderColor: 'rgba(59,130,246,0.15)',
-    },
-    rank: { fontSize: 16, fontWeight: '700', color: COLORS.textMuted, width: 28, textAlign: 'center' },
-    listAvatar: {
-        width: 38, height: 38, borderRadius: 19,
-        backgroundColor: 'rgba(255,255,255,0.1)',
-        alignItems: 'center', justifyContent: 'center',
-    },
-    listInitial: { fontSize: 16, fontWeight: '700', color: '#FFF' },
-    listInfo: { flex: 1 },
-    listName: { fontSize: 15, fontWeight: '600', color: '#FFF' },
-    listNameMe: { color: COLORS.primary },
-    listSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 1 },
-    listPoints: { fontSize: 18, fontWeight: '800', color: COLORS.textSecondary },
-    listPointsMe: { color: COLORS.primary },
-});

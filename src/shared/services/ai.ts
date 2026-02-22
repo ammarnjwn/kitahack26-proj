@@ -218,6 +218,77 @@ Return ONLY the JSON array, no other text or markdown.`;
 };
 
 /**
+ * Territory-themed photo mission (one random prompt for a given territory)
+ */
+export interface GeneratedPhotoMission {
+  title: string;
+  instruction: string;
+  targetObject: string;
+  lesson: string;
+}
+
+const TERRITORY_THEMES: Record<string, string> = {
+  Greenwood: 'forests, woods, trees, open burning in the woods, land degradation, wildlife, litter in nature, green spaces, forest fires or scorched land, waste in wooded areas',
+  'Aqua Bay': 'water wastage, leaks, dripping taps, polluted water, oceans and rivers, water left running, overflowing water, dirty puddles or drains',
+  'Solar Peak': 'energy waste, lights left on, screens on in empty rooms, plugged but unused devices, obvious energy waste, climate-related energy use',
+  'Urban Core': 'cities, street waste, overflowing bins, open dumps, broken waste infrastructure, rubbish in public spaces, sustainable cities issues',
+  'Wild Haven': 'wildlife, biodiversity, nature habitats, trash in natural areas, damaged plants or land, life on land, ecosystems',
+};
+
+/**
+ * Generate ONE random photo mission for a territory. Themes are specific to the territory
+ * (e.g. Greenwood = open burning in woods, forest waste; Aqua Bay = water; etc.).
+ */
+export const generatePhotoMissionForTerritory = async (
+  territoryName: string,
+  sdgType: 'SDG 11' | 'SDG 13' | 'SDG 15',
+  modelName?: string
+): Promise<GeneratedPhotoMission> => {
+  const themeHint = TERRITORY_THEMES[territoryName] || 'sustainability and the environment';
+  const prompt = `You are designing a photo mission for the territory "${territoryName}" (SDG: ${sdgType}).
+
+Generate ONE short, concrete photo mission that fits this territory. Themes to draw from: ${themeHint}.
+
+Rules:
+- The user must OBSERVE and TAKE A PHOTO of something real (doable at home or nearby).
+- Be specific and visual (e.g. "open burning or smoke in a wooded area", "litter under a tree", "dripping tap").
+- No travel or dangerous actions. Awareness-only.
+- Return ONLY valid JSON with these exact keys: "title", "instruction", "targetObject", "lesson".
+- title: short, clear (e.g. "Burning in the Woods").
+- instruction: one sentence telling them what to find and photograph.
+- targetObject: the concrete thing to photograph (used for image evaluation).
+- lesson: one short sentence on why this matters for the SDG/territory.
+
+Example format:
+{"title": "Waste in the Woods", "instruction": "Find litter or waste left in a green or wooded area. Take a photo.", "targetObject": "litter or waste in a wooded or green area", "lesson": "Waste in nature harms wildlife and soil. Seeing it is the first step to caring."}
+
+Return ONLY the JSON object, no other text or markdown.`;
+
+  try {
+    const model = getModel(modelName);
+    const result = await model.generateContent(prompt);
+    const responseText = result.response.text();
+    const cleanJson = responseText
+      .replace(/```json\n?/g, '')
+      .replace(/```\n?/g, '')
+      .trim();
+    const parsed = JSON.parse(cleanJson);
+    if (!parsed.title || !parsed.instruction || !parsed.targetObject || !parsed.lesson) {
+      throw new Error('Generated mission missing required fields');
+    }
+    return {
+      title: String(parsed.title),
+      instruction: String(parsed.instruction),
+      targetObject: String(parsed.targetObject),
+      lesson: String(parsed.lesson),
+    };
+  } catch (error) {
+    console.error('generatePhotoMissionForTerritory error:', error);
+    throw error;
+  }
+};
+
+/**
  * Test function - Generate and log missions
  */
 export const testGenerateMissions = async (): Promise<void> => {

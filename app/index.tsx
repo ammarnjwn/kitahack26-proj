@@ -12,7 +12,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   StatusBar,
   useWindowDimensions,
   Platform,
@@ -21,47 +20,57 @@ import {
 import { router } from "expo-router";
 import { ROUTES } from "../src/navigation";
 import { useAuth } from "../src/modules/auth";
-import { COLORS, SHADOWS, RADII } from "../src/shared/theme";
 import { ScreenBackground } from "../src/shared/ScreenBackground";
 
 export default function WelcomeScreen() {
   const { user, logout } = useAuth();
   const { width } = useWindowDimensions();
 
-  const earthSize = Math.min(width * 1.5, 480);
-
-  const onStartPress = () => {
-    if (user) {
-      router.push(ROUTES.HOME);
-    } else {
-      router.push(ROUTES.LOGIN);
-    }
-  };
+  const earthSize = Math.min(width * 1.5, 300);
 
   return (
     <ScreenBackground>
       <StatusBar barStyle="light-content" />
 
-      <View style={styles.content}>
+      <View
+        className="flex-1 px-7 justify-between pb-14 pt-12 z-10"
+        style={{ paddingTop: Platform.OS === "web" ? 16 : 50 }}
+      >
         {/* Title */}
-        <View style={styles.topSection}>
-          <Text style={styles.titleBold}>Territory</Text>
-          <Text style={styles.titleLight}>of Care</Text>
-          <Text style={styles.tagline}>Save the planet. Level up.</Text>
+        <View className="items-start">
+          <Text className="text-[52px] font-black text-white tracking-tight leading-[56px]">
+            Territory
+          </Text>
+          <Text className="text-[52px] font-light text-secondary tracking-tight leading-[56px]">
+            of Care
+          </Text>
+          <Text className="text-[15px] text-text-secondary mt-3 font-medium tracking-wide">
+            Save the planet. Level up.
+          </Text>
         </View>
 
         {/* User Status / Welcome Back */}
         {user && (
-          <View style={styles.userBadge}>
-            <Text style={styles.userBadgeText}>
-              Welcome back, <Text style={{ fontWeight: "800", color: COLORS.secondary }}>{user.displayName || "Explorer"}</Text>
+          <View className="bg-white/5 py-2.5 px-4 rounded-full self-center border border-white/10">
+            <Text className="text-text-secondary text-sm font-medium">
+              Welcome back,{" "}
+              <Text className="font-extrabold text-secondary">
+                {user.displayName || "Explorer"}
+              </Text>
             </Text>
           </View>
         )}
 
         {/* Big Earth */}
-        <View style={styles.earthSection}>
-          <View style={[styles.earthGlow, { width: earthSize + 60, height: earthSize + 60, borderRadius: (earthSize + 60) / 2 }]} />
+        <View className="items-center justify-center my-5">
+          <View
+            className="absolute bg-primary/10"
+            style={{
+              width: earthSize + 2,
+              height: earthSize + 2,
+              borderRadius: (earthSize + 2) / 2,
+            }}
+          />
           <Image
             source={require("../assets/images/Rotating_earth_animated_transparent.gif")}
             style={{ width: earthSize, height: earthSize }}
@@ -70,29 +79,33 @@ export default function WelcomeScreen() {
         </View>
 
         {/* Auth Actions */}
-        <View style={styles.actionSection}>
+        <View className="gap-4 items-center">
           {user ? (
             <>
               <TouchableOpacity
-                style={styles.primaryButton}
+                className="bg-secondary rounded-2xl py-5 px-7 flex-row items-center justify-between w-full shadow-lg"
                 onPress={() => router.push(ROUTES.HOME)}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryButtonText}>Go to Missions</Text>
-                <View style={styles.arrowCircle}>
-                  <Text style={styles.arrowText}>→</Text>
+                <Text className="text-slate-800 text-lg font-extrabold">
+                  Go to Missions
+                </Text>
+                <View className="w-10 h-10 rounded-full bg-black/10 items-center justify-center">
+                  <Text className="text-slate-800 text-xl font-bold">→</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.secondaryAction}
+                className="py-2.5"
                 onPress={() => router.push(ROUTES.PROFILE)}
               >
-                <Text style={styles.secondaryActionText}>View Profile</Text>
+                <Text className="text-text-secondary text-[15px] font-semibold underline">
+                  View Profile
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.signOutButton}
+                className="mt-2 py-2.5"
                 onPress={async () => {
                   try {
                     await logout();
@@ -101,160 +114,43 @@ export default function WelcomeScreen() {
                   }
                 }}
               >
-                <Text style={styles.signOutText}>Not you? <Text style={{ fontWeight: "700", textDecorationLine: "underline" }}>Sign Out</Text></Text>
+                <Text className="text-muted text-sm font-medium">
+                  Not you? <Text className="font-bold underline">Sign Out</Text>
+                </Text>
               </TouchableOpacity>
             </>
           ) : (
             <>
               <TouchableOpacity
-                style={styles.primaryButton}
+                className="bg-secondary rounded-2xl py-5 px-7 flex-row items-center justify-between w-full shadow-lg"
                 onPress={() => router.push(ROUTES.SIGNUP)}
                 activeOpacity={0.85}
               >
-                <Text style={styles.primaryButtonText}>Get Started</Text>
-                <View style={styles.arrowCircle}>
-                  <Text style={styles.arrowText}>→</Text>
+                <Text className="text-slate-800 text-lg font-extrabold">
+                  Get Started
+                </Text>
+                <View className="w-10 h-10 rounded-full bg-black/10 items-center justify-center">
+                  <Text className="text-slate-800 text-xl font-bold">→</Text>
                 </View>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.loginLink}
+                className="mt-2.5 py-2.5"
                 onPress={() => router.push(ROUTES.LOGIN)}
               >
-                <Text style={styles.loginLinkText}>
-                  Already have an account? <Text style={{ color: COLORS.secondary, fontWeight: "800" }}>Sign In</Text>
+                <Text className="text-text-secondary text-[15px]">
+                  Already have an account?{" "}
+                  <Text className="text-secondary font-extrabold">Sign In</Text>
                 </Text>
               </TouchableOpacity>
             </>
           )}
 
-          <Text style={styles.footerText}>Built for KitaHack 2026</Text>
+          <Text className="text-text-secondary text-xs font-medium mt-2.5">
+            Built for KitaHack 2026
+          </Text>
         </View>
       </View>
     </ScreenBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    paddingHorizontal: 28,
-    justifyContent: "space-between",
-    paddingTop: Platform.OS === 'web' ? 16 : 50,
-    paddingBottom: 60,
-    zIndex: 10,
-  },
-  topSection: {
-    alignItems: "flex-start",
-  },
-  titleBold: {
-    fontSize: 52,
-    fontWeight: "900",
-    color: COLORS.textPrimary,
-    letterSpacing: -1.5,
-    lineHeight: 56,
-  },
-  titleLight: {
-    fontSize: 52,
-    fontWeight: "300",
-    color: COLORS.secondary,
-    letterSpacing: -1.5,
-    lineHeight: 56,
-  },
-  tagline: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    marginTop: 12,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-  userBadge: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: RADII.full,
-    alignSelf: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  userBadgeText: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  earthSection: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginVertical: 20,
-  },
-  earthGlow: {
-    position: "absolute",
-    backgroundColor: 'rgba(59,130,246,0.07)',
-  },
-  actionSection: {
-    gap: 16,
-    alignItems: "center",
-  },
-  primaryButton: {
-    backgroundColor: COLORS.secondary,
-    borderRadius: RADII.xl,
-    paddingVertical: 18,
-    paddingHorizontal: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-    ...SHADOWS.button,
-    shadowColor: COLORS.secondary,
-  },
-  primaryButtonText: {
-    color: COLORS.textDark,
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  secondaryAction: {
-    paddingVertical: 10,
-  },
-  secondaryActionText: {
-    color: COLORS.textSecondary,
-    fontSize: 15,
-    fontWeight: "600",
-    textDecorationLine: "underline",
-  },
-  loginLink: {
-    marginTop: 10,
-    paddingVertical: 10,
-  },
-  loginLinkText: {
-    color: COLORS.textSecondary,
-    fontSize: 15,
-  },
-  signOutButton: {
-    marginTop: 8,
-    paddingVertical: 10,
-  },
-  signOutText: {
-    color: COLORS.textMuted,
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  arrowCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(0,0,0,0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  arrowText: {
-    color: COLORS.textDark,
-    fontSize: 22,
-    fontWeight: "bold",
-  },
-  footerText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    fontWeight: "500",
-    marginTop: 10,
-  },
-});

@@ -3,7 +3,7 @@
  */
 
 import React, { useEffect, useRef } from "react";
-import { View, StyleSheet, Animated } from "react-native";
+import { View, Animated } from "react-native";
 
 interface ScreenBackgroundProps {
     children: React.ReactNode;
@@ -37,24 +37,22 @@ function Star({ top, left, right, size, delay }: {
 
     return (
         <Animated.View
-            style={[
-                styles.star,
-                {
-                    top: top as `${number}%`,
-                    width: size,
-                    height: size,
-                    opacity,
-                    ...(left !== undefined ? { left: left as `${number}%` } : {}),
-                    ...(right !== undefined ? { right: right as `${number}%` } : {}),
-                },
-            ]}
+            className="absolute rounded-full bg-white z-[5]"
+            style={{
+                top: top as `${number}%`,
+                width: size,
+                height: size,
+                opacity,
+                ...(left !== undefined ? { left: left as `${number}%` } : {}),
+                ...(right !== undefined ? { right: right as `${number}%` } : {}),
+            }}
         />
     );
 }
 
 export function ScreenBackground({ children }: ScreenBackgroundProps) {
     return (
-        <View style={styles.container}>
+        <View className="flex-1 bg-background">
             <Star top="5%" left="10%" size={2.5} delay={0} />
             <Star top="3%" right="20%" size={3} delay={400} />
             <Star top="10%" right="7%" size={2} delay={800} />
@@ -76,16 +74,3 @@ export function ScreenBackground({ children }: ScreenBackgroundProps) {
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#0C0F1D',
-    },
-    star: {
-        position: 'absolute',
-        borderRadius: 10,
-        backgroundColor: '#FFFFFF',
-        zIndex: 5,
-    },
-});

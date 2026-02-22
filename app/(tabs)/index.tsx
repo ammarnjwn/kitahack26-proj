@@ -12,7 +12,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  StyleSheet,
   useWindowDimensions,
   Alert,
   Platform,
@@ -22,7 +21,6 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { ROUTES } from "../../src/navigation";
 import { useAuth } from "../../src/modules/auth";
-import { COLORS, SHADOWS, RADII } from "../../src/shared/theme";
 import { ScreenBackground } from "../../src/shared/ScreenBackground";
 import type { UserData } from "../../src/shared/types";
 import { loadOrCreateGame } from "../../src/modules/game/gameService";
@@ -62,145 +60,181 @@ export default function HomeScreen() {
 
   return (
     <ScreenBackground>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
+      <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+        <View
+          className="p-6 pb-10"
+          style={{ paddingTop: Platform.OS === "web" ? 16 : 50 }}
+        >
           {/* Header */}
-          <View style={styles.header}>
+          <View className="flex-row justify-between items-center mb-7 mt-2.5">
             <View>
-              <Text style={styles.greeting}>Hello,</Text>
-              <Text style={styles.userName}>
+              <Text className="text-[15px] text-text-secondary font-medium">
+                Hello,
+              </Text>
+              <Text className="text-2xl font-extrabold text-white tracking-tight">
                 {user?.displayName || "Eco Hero"}
               </Text>
             </View>
-            <View style={styles.avatarMini}>
-              <Text style={styles.avatarTextMini}>
+            <View className="w-12 h-12 rounded-full bg-primary items-center justify-center shadow-lg">
+              <Text className="text-xl text-white font-bold">
                 {user?.displayName?.charAt(0).toUpperCase() || "?"}
               </Text>
             </View>
           </View>
 
-          {/* Points Card — Premium glass with glow */}
-          <View style={styles.pointsCardOuter}>
-            <View style={styles.pointsCard}>
-              <View style={styles.pointsTop}>
+          {/* Points Card */}
+          <View className="mb-8 rounded-2xl shadow-lg">
+            <View className="bg-white/[0.07] rounded-2xl p-5 border border-white/10">
+              <View className="flex-row justify-between items-start mb-4">
                 <View>
-                  <Text style={styles.pointsLabel}>Available Points</Text>
-                  <Text style={styles.pointsValue}>
+                  <Text className="text-text-secondary text-[13px] font-medium mb-1.5">
+                    Available Points
+                  </Text>
+                  <Text className="text-white text-5xl font-black tracking-tight">
                     {loading ? "..." : (gameState?.totalScore ?? userData?.totalPoints ?? 0).toLocaleString()}
                   </Text>
                 </View>
-                <TouchableOpacity style={styles.pointsDiamond} onPress={() => router.push(ROUTES.SHOP)}>
-                  <Text style={styles.diamondEmoji}>💎</Text>
-                  <Text style={{ color: '#C4B5FD', fontSize: 13, fontWeight: '800', marginTop: 2 }}>
+                <TouchableOpacity
+                  className="w-[52px] h-[52px] rounded-xl bg-primary/15 items-center justify-center"
+                  onPress={() => router.push(ROUTES.SHOP)}
+                >
+                  <Text className="text-[26px]">💎</Text>
+                  <Text className="text-[#C4B5FD] text-[13px] font-extrabold mt-0.5">
                     {gameState?.diamonds || 0}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <View style={styles.pointsBottom}>
-                <View style={styles.levelBadge}>
-                  <Text style={styles.levelDot}>●</Text>
-                  <Text style={styles.levelText}>
+              <View className="flex-row justify-between items-center mb-3">
+                <View className="flex-row items-center bg-accent/10 px-3 py-1 rounded-full gap-1.5">
+                  <Text className="text-accent text-[8px]">●</Text>
+                  <Text className="text-accent text-xs font-bold">
                     Level {gameState?.level || 1} · {LEVEL_TITLES[gameState?.level || 1] || "Eco Novice"}
                   </Text>
                 </View>
-                <Text style={styles.pointsXp}>
+                <Text className="text-muted text-xs font-semibold">
                   {gameState?.xp || 0} / {getXPForNextLevel(gameState?.level || 1)} XP
                 </Text>
               </View>
-              {/* XP progress bar */}
-              <View style={styles.progressBar}>
-                <View style={[styles.progressFill, {
-                  width: `${getLevelProgress(gameState?.xp || 0, gameState?.level || 1) * 100}%` as `${number}%`
-                }]} />
+              <View className="h-1 bg-white/10 rounded overflow-hidden">
+                <View
+                  className="h-full bg-primary rounded"
+                  style={{
+                    width: `${getLevelProgress(gameState?.xp || 0, gameState?.level || 1) * 100}%`,
+                  }}
+                />
               </View>
             </View>
           </View>
 
           {/* Quick Actions */}
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionGrid}>
+          <Text className="text-xl font-extrabold text-white mb-4 tracking-tight">
+            Quick Actions
+          </Text>
+          <View className="flex-row flex-wrap justify-between mb-6">
             <TouchableOpacity
-              style={[styles.actionCard, { width: cardWidth }]}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
               onPress={() => router.push(ROUTES.GAME_SETUP)}
             >
-              <View style={[styles.actionIconBg, { backgroundColor: 'rgba(59,130,246,0.2)' }]}>
-                <Text style={styles.actionEmoji}>🚀</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-primary/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🚀</Text>
               </View>
-              <Text style={styles.actionLabel}>Missions</Text>
-              <Text style={styles.actionSub}>Play now</Text>
+              <Text className="text-base font-bold text-white mb-0.5">
+                Missions
+              </Text>
+              <Text className="text-xs text-muted font-medium">Play now</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { width: cardWidth }]}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
               onPress={() => router.push(ROUTES.SHOP)}
             >
-              <View style={[styles.actionIconBg, { backgroundColor: 'rgba(139,92,246,0.2)' }]}>
-                <Text style={styles.actionEmoji}>💎</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-violet-500/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">💎</Text>
               </View>
-              <Text style={styles.actionLabel}>Shop</Text>
-              <Text style={styles.actionSub}>Hints & Power‑ups</Text>
+              <Text className="text-base font-bold text-white mb-0.5">Shop</Text>
+              <Text className="text-xs text-muted font-medium">
+                Hints & Power‑ups
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { width: cardWidth }]}
-              onPress={() => router.push('/(tabs)/leaderboard')}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push("/(tabs)/leaderboard")}
             >
-              <View style={[styles.actionIconBg, { backgroundColor: 'rgba(251,191,36,0.2)' }]}>
-                <Text style={styles.actionEmoji}>🏆</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-amber-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🏆</Text>
               </View>
-              <Text style={styles.actionLabel}>Rankings</Text>
-              <Text style={styles.actionSub}>Leaderboard</Text>
+              <Text className="text-base font-bold text-white mb-0.5">
+                Rankings
+              </Text>
+              <Text className="text-xs text-muted font-medium">Leaderboard</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { width: cardWidth }]}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
               onPress={() => Alert.alert("Coming Soon", "Social features coming soon!")}
             >
-              <View style={[styles.actionIconBg, { backgroundColor: 'rgba(167,139,250,0.2)' }]}>
-                <Text style={styles.actionEmoji}>👥</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-violet-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">👥</Text>
               </View>
-              <Text style={styles.actionLabel}>Social</Text>
-              <Text style={styles.actionSub}>3 friends</Text>
+              <Text className="text-base font-bold text-white mb-0.5">Social</Text>
+              <Text className="text-xs text-muted font-medium">3 friends</Text>
             </TouchableOpacity>
           </View>
 
           {/* Play Territory CTA */}
           <TouchableOpacity
-            style={styles.aiButton}
+            className="bg-secondary rounded-2xl py-4 px-5 mb-8 shadow-lg"
             onPress={() => router.push(ROUTES.GAME_SETUP)}
           >
-            <View style={styles.aiButtonContent}>
-              <Text style={styles.aiEmoji}>🌍</Text>
-              <Text style={styles.aiButtonText}>Play Territory of Care</Text>
+            <View className="flex-row items-center justify-center gap-2.5">
+              <Text className="text-xl">🌍</Text>
+              <Text className="text-slate-800 text-base font-extrabold">
+                Play Territory of Care
+              </Text>
             </View>
           </TouchableOpacity>
 
           {/* Achievements */}
-          <Text style={styles.sectionTitle}>Recent Achievements</Text>
-          <View style={styles.achievementList}>
-            <View style={styles.achievementCard}>
-              <View style={[styles.achIconBg, { backgroundColor: 'rgba(59,130,246,0.15)' }]}>
-                <Text style={styles.achEmoji}>💧</Text>
+          <Text className="text-xl font-extrabold text-white mb-4 tracking-tight">
+            Recent Achievements
+          </Text>
+          <View className="gap-2.5">
+            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
+              <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center">
+                <Text className="text-[22px]">💧</Text>
               </View>
-              <View style={styles.achievementInfo}>
-                <Text style={styles.achievementTitle}>Water Saver</Text>
-                <Text style={styles.achievementDate}>Unlocked yesterday</Text>
+              <View className="flex-1">
+                <Text className="text-[15px] font-bold text-white">
+                  Water Saver
+                </Text>
+                <Text className="text-xs text-muted mt-0.5">
+                  Unlocked yesterday
+                </Text>
               </View>
-              <View style={styles.xpBadge}>
-                <Text style={styles.achievementPoints}>+50 XP</Text>
+              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
+                <Text className="text-[13px] font-bold text-accent">+50 XP</Text>
               </View>
             </View>
 
-            <View style={styles.achievementCard}>
-              <View style={[styles.achIconBg, { backgroundColor: 'rgba(16,185,129,0.15)' }]}>
-                <Text style={styles.achEmoji}>♻️</Text>
+            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
+              <View className="w-11 h-11 rounded-xl bg-accent/15 items-center justify-center">
+                <Text className="text-[22px]">♻️</Text>
               </View>
-              <View style={styles.achievementInfo}>
-                <Text style={styles.achievementTitle}>Recycle King</Text>
-                <Text style={styles.achievementDate}>Unlocked 3 days ago</Text>
+              <View className="flex-1">
+                <Text className="text-[15px] font-bold text-white">
+                  Recycle King
+                </Text>
+                <Text className="text-xs text-muted mt-0.5">
+                  Unlocked 3 days ago
+                </Text>
               </View>
-              <View style={styles.xpBadge}>
-                <Text style={styles.achievementPoints}>+100 XP</Text>
+              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
+                <Text className="text-[13px] font-bold text-accent">+100 XP</Text>
               </View>
             </View>
           </View>
@@ -209,253 +243,3 @@ export default function HomeScreen() {
     </ScreenBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  scrollView: {
-    flex: 1,
-    zIndex: 10,
-  },
-  content: {
-    padding: 24,
-    paddingTop: Platform.OS === 'web' ? 16 : 50,
-    paddingBottom: 40,
-  },
-
-  // Header
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 28,
-    marginTop: 10,
-  },
-  greeting: {
-    fontSize: 15,
-    color: COLORS.textSecondary,
-    fontWeight: "500",
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-    letterSpacing: -0.5,
-  },
-  avatarMini: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    ...SHADOWS.glow,
-  },
-  avatarTextMini: {
-    fontSize: 20,
-    color: "#FFF",
-    fontWeight: "bold",
-  },
-
-  // Points Card
-  pointsCardOuter: {
-    marginBottom: 32,
-    borderRadius: RADII.xl,
-    ...SHADOWS.glow,
-  },
-  pointsCard: {
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    borderRadius: RADII.xl,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-  },
-  pointsTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 16,
-  },
-  pointsLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    fontWeight: "500",
-    marginBottom: 6,
-  },
-  pointsValue: {
-    color: COLORS.textPrimary,
-    fontSize: 48,
-    fontWeight: "900",
-    letterSpacing: -2,
-  },
-  pointsDiamond: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: 'rgba(59,130,246,0.15)',
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  diamondEmoji: {
-    fontSize: 26,
-  },
-  pointsBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  levelBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: "rgba(16,185,129,0.12)",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: RADII.full,
-    gap: 6,
-  },
-  levelDot: {
-    color: COLORS.accent,
-    fontSize: 8,
-  },
-  levelText: {
-    color: COLORS.accent,
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-  pointsXp: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  progressBar: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 2,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: COLORS.primary,
-    borderRadius: 2,
-  },
-
-  // Section Title
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-    marginBottom: 16,
-    letterSpacing: -0.3,
-  },
-
-  // Action Grid
-  actionGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 24,
-  },
-  actionCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    padding: 18,
-    borderRadius: RADII.xl,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
-  actionIconBg: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  actionEmoji: {
-    fontSize: 24,
-  },
-  actionLabel: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-    marginBottom: 2,
-  },
-  actionSub: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    fontWeight: '500',
-  },
-
-  // AI Button
-  aiButton: {
-    backgroundColor: COLORS.secondary,
-    borderRadius: RADII.xl,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    marginBottom: 32,
-    ...SHADOWS.button,
-    shadowColor: COLORS.secondary,
-  },
-  aiButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  aiEmoji: {
-    fontSize: 20,
-  },
-  aiButtonText: {
-    color: COLORS.textDark,
-    fontSize: 16,
-    fontWeight: "800",
-  },
-
-  // Achievements
-  achievementList: {
-    gap: 10,
-  },
-  achievementCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: RADII.lg,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-  },
-  achIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  achEmoji: {
-    fontSize: 22,
-  },
-  achievementInfo: {
-    flex: 1,
-  },
-  achievementTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  achievementDate: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-  xpBadge: {
-    backgroundColor: "rgba(16,185,129,0.12)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: RADII.full,
-  },
-  achievementPoints: {
-    fontSize: 13,
-    fontWeight: "bold",
-    color: COLORS.accent,
-  },
-});

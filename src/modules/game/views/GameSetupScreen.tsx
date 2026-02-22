@@ -28,7 +28,7 @@ export default function GameSetupScreen() {
             setRoom(r);
             // If game started, navigate to board
             if (r.status === 'playing') {
-                router.replace({ pathname: '/game-board', params: { code: roomCode } });
+                router.replace('/(tabs)');
             }
         });
         return () => unsub();

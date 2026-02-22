@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "start:port": "expo start --port 3000",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web"

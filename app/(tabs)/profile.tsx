@@ -14,7 +14,6 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
-  StyleSheet,
   Platform,
   Modal,
   TextInput,
@@ -23,11 +22,10 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { useAuth } from "../../src/modules/auth";
 import { ROUTES } from "../../src/navigation";
-import { COLORS, SHADOWS, RADII } from "../../src/shared/theme";
 import { ScreenBackground } from "../../src/shared/ScreenBackground";
 import type { UserData } from "../../src/shared/types";
 
@@ -128,124 +126,129 @@ export default function ProfileScreen() {
 
   if (authLoading || fetchingData) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <View className="flex-1 bg-background items-center justify-center">
+        <ActivityIndicator size="large" color="#3B82F6" />
       </View>
     );
   }
 
   return (
     <ScreenBackground>
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Profile</Text>
-            <Text style={styles.headerSubtitle}>Manage your account</Text>
+      <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+        <View
+          className="p-6 pb-10"
+          style={{ paddingTop: Platform.OS === "web" ? 16 : 50 }}
+        >
+          <View className="mb-7 mt-2.5">
+            <Text className="text-[26px] font-extrabold text-white tracking-tight">Profile</Text>
+            <Text className="text-sm text-text-secondary font-medium">Manage your account</Text>
           </View>
 
-          {/* Profile Card */}
-          <View style={styles.profileCard}>
-            <View style={styles.avatarSection}>
-              <TouchableOpacity style={styles.avatar} onPress={handlePickImage}>
-                {user?.photoURL ? (
-                  <Image source={{ uri: user.photoURL }} style={styles.avatarImage} />
+          <View className="bg-white/[0.06] rounded-2xl p-6 mb-6 border border-white/10 shadow-lg">
+            <View className="items-center mb-6">
+              <TouchableOpacity
+                className="w-[88px] h-[88px] rounded-full bg-primary items-center justify-center mb-4 shadow-lg"
+                onPress={handlePickImage}
+              >
+                {user?.photoURL && !user.photoURL.startsWith("blob:") ? (
+                  <Image source={{ uri: user.photoURL }} className="w-full h-full rounded-full" />
                 ) : (
-                  <Text style={styles.avatarText}>
+                  <Text className="text-white text-[40px] font-bold">
                     {user?.displayName?.charAt(0).toUpperCase() || "?"}
                   </Text>
                 )}
-                <View style={styles.editBadge}>
-                  <Text style={styles.editBadgeText}>+</Text>
+                <View className="absolute bottom-0 right-0 bg-secondary w-[26px] h-[26px] rounded-[13px] items-center justify-center border-2 border-background">
+                  <Text className="text-black text-lg font-bold mt-[-2px]">+</Text>
                 </View>
               </TouchableOpacity>
-              <Text style={styles.userName}>{user?.displayName || "User"}</Text>
-              <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
+              <Text className="text-2xl font-extrabold text-white mb-1">{user?.displayName || "User"}</Text>
+              <Text className="text-sm text-text-secondary">{user?.email || "No email"}</Text>
             </View>
 
-            {/* Stats Row */}
-            <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <Text style={styles.statEmoji}>🚀</Text>
-                <Text style={styles.statValue}>
-                  {userData?.missionsCompleted || 0}
-                </Text>
-                <Text style={styles.statLabel}>Missions</Text>
+            <View className="flex-row justify-around pt-5 border-t border-white/10">
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">🚀</Text>
+                <Text className="text-[26px] font-black text-primary">{userData?.missionsCompleted || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Missions</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={styles.statEmoji}>💎</Text>
-                <Text style={[styles.statValue, { color: COLORS.secondary }]}>
-                  {userData?.totalPoints || 0}
-                </Text>
-                <Text style={styles.statLabel}>Points</Text>
+              <View className="w-px bg-white/10" />
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">💎</Text>
+                <Text className="text-[26px] font-black text-secondary">{userData?.totalPoints || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Points</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={styles.statEmoji}>🔥</Text>
-                <Text style={[styles.statValue, { color: COLORS.accent }]}>
-                  {userData?.streak || 0}
-                </Text>
-                <Text style={styles.statLabel}>Streak</Text>
+              <View className="w-px bg-white/10" />
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">🔥</Text>
+                <Text className="text-[26px] font-black text-accent">{userData?.streak || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Streak</Text>
               </View>
             </View>
           </View>
 
-          {/* Menu Items */}
-          <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuItem} onPress={() => {
-              setNewName(user?.displayName || "");
-              setShowEditModal(true);
-            }}>
-              <View style={[styles.menuIcon, { backgroundColor: "rgba(59,130,246,0.15)" }]}>
-                <Text style={styles.menuEmoji}>✏️</Text>
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Edit Profile</Text>
-                <Text style={styles.menuSubtitle}>Update your info</Text>
-              </View>
-              <Text style={styles.menuChevron}>›</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem} onPress={() => setShowSettingsModal(true)}>
-              <View style={[styles.menuIcon, { backgroundColor: "rgba(167,139,250,0.15)" }]}>
-                <Text style={styles.menuEmoji}>⚙️</Text>
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Settings</Text>
-                <Text style={styles.menuSubtitle}>Preferences & notifications</Text>
-              </View>
-              <Text style={styles.menuChevron}>›</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.menuItem} onPress={() => setShowHelpModal(true)}>
-              <View style={[styles.menuIcon, { backgroundColor: "rgba(16,185,129,0.15)" }]}>
-                <Text style={styles.menuEmoji}>💬</Text>
-              </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Help & Support</Text>
-                <Text style={styles.menuSubtitle}>Get help or contact us</Text>
-              </View>
-              <Text style={styles.menuChevron}>›</Text>
-            </TouchableOpacity>
+          <View className="gap-2.5 mb-6">
             <TouchableOpacity
-              style={[styles.menuItem, { marginTop: 12, backgroundColor: "rgba(239, 68, 68, 0.08)" }]}
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => {
+                setNewName(user?.displayName || "");
+                setShowEditModal(true);
+              }}
+            >
+              <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">✏️</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Edit Profile</Text>
+                <Text className="text-muted text-xs mt-0.5">Update your info</Text>
+              </View>
+              <Text className="text-muted text-2xl font-light">›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => setShowSettingsModal(true)}
+            >
+              <View className="w-11 h-11 rounded-xl bg-violet-400/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">⚙️</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Settings</Text>
+                <Text className="text-muted text-xs mt-0.5">Preferences & notifications</Text>
+              </View>
+              <Text className="text-muted text-2xl font-light">›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => setShowHelpModal(true)}
+            >
+              <View className="w-11 h-11 rounded-xl bg-accent/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">💬</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Help & Support</Text>
+                <Text className="text-muted text-xs mt-0.5">Get help or contact us</Text>
+              </View>
+              <Text className="text-muted text-2xl font-light">›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-danger/10 rounded-2xl p-4 flex-row items-center border border-danger/15 mt-3"
               onPress={handleLogout}
             >
-              <View style={[styles.menuIcon, { backgroundColor: "rgba(239, 68, 68, 0.15)" }]}>
-                <Text style={styles.menuEmoji}>🚪</Text>
+              <View className="w-11 h-11 rounded-xl bg-danger/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">🚪</Text>
               </View>
-              <View style={styles.menuContent}>
-                <Text style={[styles.menuTitle, { color: COLORS.danger }]}>Logout</Text>
-                <Text style={styles.menuSubtitle}>Sign out of your account</Text>
+              <View className="flex-1">
+                <Text className="text-danger font-bold text-base">Logout</Text>
+                <Text className="text-muted text-xs mt-0.5">Sign out of your account</Text>
               </View>
-              <Text style={[styles.menuChevron, { color: COLORS.danger }]}>›</Text>
+              <Text className="text-danger text-2xl font-light">›</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Version */}
-          <View style={styles.versionContainer}>
-            <Text style={styles.versionText}>Territory of Care v4.3.1</Text>
+          <View className="items-center pb-6">
+            <Text className="text-muted text-[11px]">Territory of Care v4.3.1</Text>
           </View>
         </View>
       </ScrollView>
@@ -254,35 +257,35 @@ export default function ProfileScreen() {
 
       {/* Edit Profile Modal */}
       <Modal visible={showEditModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Edit Profile</Text>
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputLabel}>Display Name</Text>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <Text className="text-2xl font-extrabold text-white mb-6">Edit Profile</Text>
+            <View className="mb-6">
+              <Text className="text-white text-sm mb-2.5 font-bold">Display Name</Text>
               <TextInput
-                style={styles.textInput}
+                className="bg-white/5 rounded-2xl px-4 py-4 text-white text-base border border-white/20"
                 value={newName}
                 onChangeText={setNewName}
                 placeholder="Enter your name"
                 placeholderTextColor="rgba(255,255,255,0.3)"
               />
             </View>
-            <View style={styles.modalButtons}>
+            <View className="flex-row gap-3">
               <TouchableOpacity
-                style={[styles.modalBtn, styles.cancelBtn]}
+                className="flex-1 py-4 rounded-2xl items-center justify-center bg-white/5"
                 onPress={() => setShowEditModal(false)}
               >
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+                <Text className="text-text-secondary font-semibold">Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.modalBtn, styles.saveBtn]}
+                className="flex-1 py-4 rounded-2xl items-center justify-center bg-primary"
                 onPress={handleSaveProfile}
                 disabled={isSaving}
               >
                 {isSaving ? (
                   <ActivityIndicator color="#FFF" size="small" />
                 ) : (
-                  <Text style={styles.saveBtnText}>Save</Text>
+                  <Text className="text-white font-bold">Save</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -292,57 +295,54 @@ export default function ProfileScreen() {
 
       {/* Settings Modal */}
       <Modal visible={showSettingsModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Settings</Text>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-extrabold text-white">Settings</Text>
               <TouchableOpacity onPress={() => setShowSettingsModal(false)}>
-                <Text style={styles.closeIcon}>✕</Text>
+                <Text className="text-white text-2xl font-bold p-1">✕</Text>
               </TouchableOpacity>
             </View>
-
-            <View style={styles.settingsList}>
-              <View style={styles.settingItem}>
-                <View style={styles.settingLeft}>
-                  <Text style={styles.settingEmoji}>🔊</Text>
+            <View className="gap-4">
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🔊</Text>
                   <View>
-                    <Text style={styles.settingTitle}>Sound Effects</Text>
-                    <Text style={styles.settingDesc}>Game sounds and UX feedback</Text>
+                    <Text className="text-white text-base font-semibold">Sound Effects</Text>
+                    <Text className="text-muted text-xs">Game sounds and UX feedback</Text>
                   </View>
                 </View>
                 <Switch
                   value={soundEnabled}
                   onValueChange={setSoundEnabled}
-                  trackColor={{ false: "#333", true: COLORS.primary }}
+                  trackColor={{ false: "#333", true: "#3B82F6" }}
                   thumbColor="#FFF"
                 />
               </View>
-
-              <View style={styles.settingItem}>
-                <View style={styles.settingLeft}>
-                  <Text style={styles.settingEmoji}>🔔</Text>
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🔔</Text>
                   <View>
-                    <Text style={styles.settingTitle}>Notifications</Text>
-                    <Text style={styles.settingDesc}>Updates and reminders</Text>
+                    <Text className="text-white text-base font-semibold">Notifications</Text>
+                    <Text className="text-muted text-xs">Updates and reminders</Text>
                   </View>
                 </View>
                 <Switch
                   value={notificationsEnabled}
                   onValueChange={setNotificationsEnabled}
-                  trackColor={{ false: "#333", true: COLORS.primary }}
+                  trackColor={{ false: "#333", true: "#3B82F6" }}
                   thumbColor="#FFF"
                 />
               </View>
-
-              <View style={styles.settingItem}>
-                <View style={styles.settingLeft}>
-                  <Text style={styles.settingEmoji}>🌙</Text>
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🌙</Text>
                   <View>
-                    <Text style={styles.settingTitle}>Dark Mode</Text>
-                    <Text style={styles.settingDesc}>System (Always On)</Text>
+                    <Text className="text-white text-base font-semibold">Dark Mode</Text>
+                    <Text className="text-muted text-xs">System (Always On)</Text>
                   </View>
                 </View>
-                <Switch value={true} disabled trackColor={{ false: "#333", true: COLORS.primary }} />
+                <Switch value={true} disabled trackColor={{ false: "#333", true: "#3B82F6" }} />
               </View>
             </View>
           </View>
@@ -351,39 +351,34 @@ export default function ProfileScreen() {
 
       {/* Help Modal */}
       <Modal visible={showHelpModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Help & Support</Text>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-extrabold text-white">Help & Support</Text>
               <TouchableOpacity onPress={() => setShowHelpModal(false)}>
-                <Text style={styles.closeIcon}>✕</Text>
+                <Text className="text-white text-2xl font-bold p-1">✕</Text>
               </TouchableOpacity>
             </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} style={styles.helpScroll}>
-              <View style={styles.helpSection}>
-                <Text style={styles.helpHeader}>Frequently Asked Questions</Text>
-
-                <View style={styles.faqItem}>
-                  <Text style={styles.faqQuestion}>How do I earn diamonds?</Text>
-                  <Text style={styles.faqAnswer}>Complete missions with high star ratings. Every star earned gives you diamonds!</Text>
+            <ScrollView showsVerticalScrollIndicator={false} className="max-h-[450px]">
+              <View className="mb-7">
+                <Text className="text-secondary text-xl font-extrabold mb-4">Frequently Asked Questions</Text>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">How do I earn diamonds?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Complete missions with high star ratings. Every star earned gives you diamonds!</Text>
                 </View>
-
-                <View style={styles.faqItem}>
-                  <Text style={styles.faqQuestion}>What are power-ups?</Text>
-                  <Text style={styles.faqAnswer}>Power-ups help you solve puzzles or boost your score. Buy them in the Shop!</Text>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">What are power-ups?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Power-ups help you solve puzzles or boost your score. Buy them in the Shop!</Text>
                 </View>
-
-                <View style={styles.faqItem}>
-                  <Text style={styles.faqQuestion}>Can I reset my progress?</Text>
-                  <Text style={styles.faqAnswer}>Yes, use the reset icon in the Territory Map screen.</Text>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">Can I reset my progress?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Yes, use the reset icon in the Territory Map screen.</Text>
                 </View>
               </View>
-
-              <View style={styles.helpSection}>
-                <Text style={styles.helpHeader}>Contact Us</Text>
-                <Text style={styles.helpText}>Email: support@territoryofcare.com</Text>
-                <Text style={styles.helpText}>Discord: TerritoryOfCare#1234</Text>
+              <View className="mb-7">
+                <Text className="text-secondary text-xl font-extrabold mb-4">Contact Us</Text>
+                <Text className="text-white text-[15px] mb-2.5 font-semibold">Email: support@territoryofcare.com</Text>
+                <Text className="text-white text-[15px] mb-2.5 font-semibold">Discord: TerritoryOfCare#1234</Text>
               </View>
             </ScrollView>
           </View>
@@ -393,353 +388,3 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scrollView: {
-    flex: 1,
-    zIndex: 10,
-  },
-  content: {
-    padding: 24,
-    paddingTop: Platform.OS === 'web' ? 16 : 50,
-    paddingBottom: 40,
-  },
-
-  // Header
-  header: {
-    marginBottom: 28,
-    marginTop: 10,
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-    letterSpacing: -0.3,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-    fontWeight: "500",
-  },
-
-  // Profile Card — dark glass
-  profileCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: RADII.xl,
-    padding: 24,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    ...SHADOWS.glow,
-  },
-  avatarSection: {
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  avatar: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-    ...SHADOWS.glow,
-  },
-  avatarText: {
-    fontSize: 40,
-    color: "#FFF",
-    fontWeight: "bold",
-  },
-  avatarImage: {
-    width: "100%",
-    height: "100%",
-    borderRadius: 44,
-  },
-  editBadge: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    backgroundColor: COLORS.secondary,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: COLORS.background,
-  },
-  editBadgeText: {
-    color: "#000",
-    fontSize: 18,
-    fontWeight: "bold",
-    marginTop: -2,
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-    marginBottom: 4,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-
-  // Stats
-  statsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
-  },
-  statItem: {
-    alignItems: "center",
-  },
-  statEmoji: {
-    fontSize: 20,
-    marginBottom: 6,
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: "900",
-    color: COLORS.primary,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    marginTop: 4,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-  },
-  statDivider: {
-    width: 1,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-
-  // Menu Items — dark glass
-  menuContainer: {
-    gap: 10,
-    marginBottom: 24,
-  },
-  menuItem: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: RADII.lg,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-  },
-  menuIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 14,
-  },
-  menuEmoji: {
-    fontSize: 20,
-  },
-  menuContent: {
-    flex: 1,
-  },
-  menuTitle: {
-    color: COLORS.textPrimary,
-    fontWeight: "700",
-    fontSize: 16,
-  },
-  menuSubtitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  menuChevron: {
-    color: COLORS.textMuted,
-    fontSize: 24,
-    fontWeight: "300",
-  },
-
-  // Logout
-  logoutButton: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderRadius: RADII.lg,
-    padding: 16,
-    marginBottom: 32,
-    borderWidth: 1,
-    borderColor: "rgba(239, 68, 68, 0.15)",
-  },
-  logoutText: {
-    color: COLORS.danger,
-    fontWeight: "bold",
-    textAlign: "center",
-    fontSize: 16,
-  },
-
-  // Version
-  versionContainer: {
-    alignItems: "center",
-    paddingBottom: 24,
-  },
-  versionText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-  },
-
-  // Modal Styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.85)", // Darker overlay for better focus
-    justifyContent: "center",
-    padding: 20,
-  },
-  modalContent: {
-    backgroundColor: "#1A1B2E", // Solid dark background for readability
-    borderRadius: RADII.xl,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.15)",
-    ...SHADOWS.glow,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-  },
-  closeIcon: {
-    color: COLORS.textPrimary,
-    fontSize: 24,
-    fontWeight: "bold",
-    padding: 4,
-  },
-
-  // Inputs
-  inputContainer: {
-    marginBottom: 24,
-  },
-  inputLabel: {
-    color: COLORS.textPrimary, // Brighter label
-    fontSize: 14,
-    marginBottom: 10,
-    fontWeight: "700",
-  },
-  textInput: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderRadius: RADII.md,
-    padding: 18,
-    color: "#FFF",
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-  },
-
-  // Modal Buttons
-  modalButtons: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  modalBtn: {
-    flex: 1,
-    padding: 16,
-    borderRadius: RADII.lg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelBtn: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-  },
-  cancelBtnText: {
-    color: COLORS.textSecondary,
-    fontWeight: "600",
-  },
-  saveBtn: {
-    backgroundColor: COLORS.primary,
-  },
-  saveBtnText: {
-    color: "#FFF",
-    fontWeight: "bold",
-  },
-
-  // Settings Styles
-  settingsList: {
-    gap: 16,
-  },
-  settingItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.05)",
-  },
-  settingLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  settingEmoji: {
-    fontSize: 24,
-    marginRight: 16,
-  },
-  settingTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  settingDesc: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-  },
-
-  // Help Styles
-  helpScroll: {
-    maxHeight: 450,
-  },
-  helpSection: {
-    marginBottom: 28,
-  },
-  helpHeader: {
-    color: COLORS.secondary,
-    fontSize: 20,
-    fontWeight: "800",
-    marginBottom: 16,
-  },
-  faqItem: {
-    marginBottom: 12,
-    backgroundColor: "rgba(255,255,255,0.06)", // Slightly more visible
-    padding: 16,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.05)",
-  },
-  faqQuestion: {
-    color: "#FFF",
-    fontWeight: "800",
-    fontSize: 15,
-    marginBottom: 6,
-  },
-  faqAnswer: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  helpText: {
-    color: "#FFF", // Bright white for contact info
-    fontSize: 15,
-    marginBottom: 10,
-    fontWeight: "600",
-  },
-});

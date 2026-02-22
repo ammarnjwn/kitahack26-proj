@@ -4,13 +4,12 @@
 import React, { useState, useCallback } from 'react';
 import {
     View, Text, TouchableOpacity, ScrollView,
-    StyleSheet, Platform, Alert, ActivityIndicator,
+    Platform, Alert, ActivityIndicator,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '../src/modules/auth';
 import { loadOrCreateGame, buyShopItem } from '../src/modules/game/gameService';
-import { GameState, SHOP_ITEMS, ShopItem, LEVEL_TITLES } from '../src/modules/game/types';
-import { RADII } from '../src/shared/theme';
+import { GameState, SHOP_ITEMS, ShopItem } from '../src/modules/game/types';
 import { ScreenBackground } from '../src/shared/ScreenBackground';
 
 export default function ShopScreen() {
@@ -59,9 +58,9 @@ export default function ShopScreen() {
     if (loading || !game) {
         return (
             <ScreenBackground>
-                <View style={styles.loadingCenter}>
+                <View className="flex-1 items-center justify-center gap-4 z-10">
                     <ActivityIndicator color="#FFC107" size="large" />
-                    <Text style={styles.loadingText}>Loading shop...</Text>
+                    <Text className="text-white/50 text-[15px]">Loading shop...</Text>
                 </View>
             </ScreenBackground>
         );
@@ -71,76 +70,88 @@ export default function ShopScreen() {
 
     return (
         <ScreenBackground>
-            <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                <View style={styles.content}>
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <TouchableOpacity style={styles.headerBtn} onPress={() => router.back()}>
-                            <Text style={styles.backArrow}>‹</Text>
+            <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+                <View
+                    className="px-4 pb-10"
+                    style={{ paddingTop: Platform.OS === 'web' ? 16 : 56 }}
+                >
+                    <View className="flex-row justify-between items-center mb-5">
+                        <TouchableOpacity
+                            className="w-[42px] h-[42px] rounded-full bg-white/10 items-center justify-center border border-white/10"
+                            onPress={() => router.back()}
+                        >
+                            <Text className="text-white text-[26px] font-light mt-[-2px]">‹</Text>
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>💎 Power‑Up Shop</Text>
-                        <View style={styles.diamondBadge}>
-                            <Text style={styles.diamondBadgeText}>💎 {game.diamonds || 0}</Text>
+                        <Text className="text-xl font-extrabold text-white">💎 Power‑Up Shop</Text>
+                        <View className="bg-violet-500/20 px-3 py-1.5 rounded-[14px] border border-violet-500/30">
+                            <Text className="text-[#C4B5FD] text-[13px] font-extrabold">💎 {game.diamonds || 0}</Text>
                         </View>
                     </View>
 
-                    {/* Diamond wallet card */}
-                    <View style={styles.walletCard}>
-                        <View style={styles.walletTop}>
-                            <Text style={styles.walletEmoji}>💎</Text>
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.walletLabel}>Your Diamonds</Text>
-                                <Text style={styles.walletValue}>{(game.diamonds || 0).toLocaleString()}</Text>
+                    <View className="bg-violet-500/10 rounded-2xl p-5 mb-5 border border-violet-500/20">
+                        <View className="flex-row items-center gap-4 mb-2.5">
+                            <Text className="text-4xl">💎</Text>
+                            <View className="flex-1">
+                                <Text className="text-white/50 text-xs font-semibold uppercase tracking-wider">
+                                    Your Diamonds
+                                </Text>
+                                <Text className="text-[#C4B5FD] text-3xl font-black">
+                                    {(game.diamonds || 0).toLocaleString()}
+                                </Text>
                             </View>
                         </View>
-                        <Text style={styles.walletHint}>
+                        <Text className="text-white/30 text-xs leading-[18px] italic">
                             Earn diamonds by completing missions! ⭐×5💎 per star • +50💎 per level up
                         </Text>
                     </View>
 
-                    {/* Inventory */}
                     {Object.keys(inventory).some(k => inventory[k] > 0) && (
-                        <View style={styles.inventorySection}>
-                            <Text style={styles.sectionTitle}>🎒 Your Inventory</Text>
-                            <View style={styles.inventoryRow}>
+                        <View className="mb-5">
+                            <Text className="text-white text-lg font-extrabold mb-3.5">🎒 Your Inventory</Text>
+                            <View className="flex-row flex-wrap gap-2.5">
                                 {SHOP_ITEMS.filter(item => (inventory[item.id] || 0) > 0).map(item => (
-                                    <View key={item.id} style={styles.inventoryChip}>
-                                        <Text style={styles.inventoryChipEmoji}>{item.emoji}</Text>
-                                        <Text style={styles.inventoryChipText}>×{inventory[item.id]}</Text>
+                                    <View
+                                        key={item.id}
+                                        className="flex-row items-center gap-1.5 bg-white/10 px-3.5 py-2 rounded-full border border-white/10"
+                                    >
+                                        <Text className="text-lg">{item.emoji}</Text>
+                                        <Text className="text-white text-sm font-bold">×{inventory[item.id]}</Text>
                                     </View>
                                 ))}
                             </View>
                         </View>
                     )}
 
-                    {/* Shop Items */}
-                    <Text style={styles.sectionTitle}>🛒 Available Items</Text>
+                    <Text className="text-white text-lg font-extrabold mb-3.5">🛒 Available Items</Text>
                     {SHOP_ITEMS.map(item => {
                         const canAfford = (game.diamonds || 0) >= item.price;
                         const owned = inventory[item.id] || 0;
                         const isBuying = buying === item.id;
 
                         return (
-                            <View key={item.id} style={[styles.itemCard, !canAfford && styles.itemCardDim]}>
-                                <View style={styles.itemTop}>
-                                    <View style={styles.itemEmojiWrap}>
-                                        <Text style={styles.itemEmoji}>{item.emoji}</Text>
+                            <View
+                                key={item.id}
+                                className={`bg-white/[0.04] rounded-2xl p-4 mb-3.5 border border-white/10 ${!canAfford ? 'opacity-60' : ''}`}
+                            >
+                                <View className="flex-row gap-3.5 mb-3.5">
+                                    <View className="w-14 h-14 rounded-xl bg-white/10 items-center justify-center">
+                                        <Text className="text-[28px]">{item.emoji}</Text>
                                     </View>
-                                    <View style={styles.itemInfo}>
-                                        <Text style={styles.itemName}>{item.name}</Text>
-                                        <Text style={styles.itemEffect}>{item.effect}</Text>
-                                        <Text style={styles.itemDesc}>{item.description}</Text>
+                                    <View className="flex-1 gap-0.5">
+                                        <Text className="text-white text-base font-extrabold">{item.name}</Text>
+                                        <Text className="text-amber-400 text-xs font-bold">{item.effect}</Text>
+                                        <Text className="text-white/40 text-xs leading-[18px]">{item.description}</Text>
                                     </View>
                                 </View>
-                                <View style={styles.itemBottom}>
+                                <View className="flex-row items-center gap-2.5">
                                     {owned > 0 && (
-                                        <View style={styles.ownedBadge}>
-                                            <Text style={styles.ownedBadgeText}>Owned: {owned}</Text>
+                                        <View className="bg-accent/15 px-2.5 py-1 rounded-[10px] border border-accent/30">
+                                            <Text className="text-accent text-[11px] font-bold">Owned: {owned}</Text>
                                         </View>
                                     )}
-                                    <View style={{ flex: 1 }} />
+                                    <View className="flex-1" />
                                     <TouchableOpacity
-                                        style={[styles.buyBtn, !canAfford && styles.buyBtnDisabled]}
+                                        className={`min-w-[90px] px-5 py-2.5 rounded-[14px] items-center ${canAfford ? 'bg-secondary' : 'bg-white/10'}`}
                                         onPress={() => handleBuy(item)}
                                         disabled={isBuying}
                                         activeOpacity={canAfford ? 0.7 : 1}
@@ -148,7 +159,9 @@ export default function ShopScreen() {
                                         {isBuying ? (
                                             <ActivityIndicator size="small" color="#1A1D2E" />
                                         ) : (
-                                            <Text style={[styles.buyBtnText, !canAfford && styles.buyBtnTextDisabled]}>
+                                            <Text
+                                                className={`text-sm font-black ${canAfford ? 'text-slate-800' : 'text-white/40'}`}
+                                            >
                                                 💎 {item.price}
                                             </Text>
                                         )}
@@ -158,85 +171,9 @@ export default function ShopScreen() {
                         );
                     })}
 
-                    <View style={{ height: 40 }} />
+                    <View className="h-10" />
                 </View>
             </ScrollView>
         </ScreenBackground>
     );
 }
-
-const styles = StyleSheet.create({
-    scrollView: { flex: 1, zIndex: 10 },
-    content: { paddingHorizontal: 16, paddingTop: Platform.OS === 'web' ? 16 : 56, paddingBottom: 40 },
-    loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, zIndex: 10 },
-    loadingText: { color: 'rgba(255,255,255,0.5)', fontSize: 15 },
-
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-    headerBtn: {
-        width: 42, height: 42, borderRadius: 21,
-        backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-    },
-    backArrow: { color: '#FFF', fontSize: 26, fontWeight: '300', marginTop: -2 },
-    headerTitle: { fontSize: 20, fontWeight: '800', color: '#FFF' },
-    diamondBadge: {
-        backgroundColor: 'rgba(139,92,246,0.2)', paddingHorizontal: 12, paddingVertical: 6,
-        borderRadius: 14, borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)',
-    },
-    diamondBadgeText: { color: '#C4B5FD', fontSize: 13, fontWeight: '800' },
-
-    // Wallet card
-    walletCard: {
-        backgroundColor: 'rgba(139,92,246,0.1)', borderRadius: RADII.xl,
-        padding: 20, marginBottom: 20,
-        borderWidth: 1, borderColor: 'rgba(139,92,246,0.2)',
-    },
-    walletTop: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 10 },
-    walletEmoji: { fontSize: 36 },
-    walletLabel: { color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1 },
-    walletValue: { color: '#C4B5FD', fontSize: 32, fontWeight: '900' },
-    walletHint: { color: 'rgba(255,255,255,0.3)', fontSize: 12, lineHeight: 18, fontStyle: 'italic' },
-
-    // Inventory
-    inventorySection: { marginBottom: 20 },
-    sectionTitle: { color: '#FFF', fontSize: 18, fontWeight: '800', marginBottom: 14 },
-    inventoryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    inventoryChip: {
-        flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: 'rgba(255,255,255,0.08)', paddingHorizontal: 14, paddingVertical: 8,
-        borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
-    },
-    inventoryChipEmoji: { fontSize: 18 },
-    inventoryChipText: { color: '#FFF', fontSize: 14, fontWeight: '700' },
-
-    // Shop items
-    itemCard: {
-        backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: RADII.xl,
-        padding: 18, marginBottom: 14,
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-    },
-    itemCardDim: { opacity: 0.6 },
-    itemTop: { flexDirection: 'row', gap: 14, marginBottom: 14 },
-    itemEmojiWrap: {
-        width: 56, height: 56, borderRadius: 16,
-        backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center',
-    },
-    itemEmoji: { fontSize: 28 },
-    itemInfo: { flex: 1, gap: 3 },
-    itemName: { color: '#FFF', fontSize: 16, fontWeight: '800' },
-    itemEffect: { color: '#FFC107', fontSize: 12, fontWeight: '700' },
-    itemDesc: { color: 'rgba(255,255,255,0.4)', fontSize: 12, lineHeight: 18 },
-    itemBottom: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    ownedBadge: {
-        backgroundColor: 'rgba(16,185,129,0.15)', paddingHorizontal: 10, paddingVertical: 4,
-        borderRadius: 10, borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)',
-    },
-    ownedBadgeText: { color: '#10B981', fontSize: 11, fontWeight: '700' },
-    buyBtn: {
-        backgroundColor: '#FFC107', paddingHorizontal: 20, paddingVertical: 10,
-        borderRadius: 14, minWidth: 90, alignItems: 'center',
-    },
-    buyBtnDisabled: { backgroundColor: 'rgba(255,255,255,0.08)' },
-    buyBtnText: { color: '#1A1D2E', fontSize: 14, fontWeight: '900' },
-    buyBtnTextDisabled: { color: 'rgba(255,255,255,0.4)' },
-});
