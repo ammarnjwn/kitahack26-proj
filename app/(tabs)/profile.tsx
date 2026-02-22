@@ -2,107 +2,9 @@
  * ***********************************************************************************
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial profile page and logout functionality
- * v1.1.0      2026-02-17    Azim      Premium Profile UI and Firestore stats retrieval
- * v1.2.0      2026-02-17    Azim      Updated logout redirection to Login page
- * v1.2.1      2026-02-17    Azim      Commented out email verification badges
+ * v4.3.0      2026-02-21    Gemini    Polished profile with dark glass cards and emojis
  * ***********************************************************************************
  */
-
-/* PREVIOUS CODE (Commented out as requested)
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
-import { useAuth } from '../../src/modules/auth';
-import { ROUTES } from '../../src/navigation';
-
-export default function ProfileScreen() {
-  const { user, logout, loading } = useAuth();
-
-  const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await logout();
-              router.replace(ROUTES.WELCOME);
-            } catch (error: any) {
-              Alert.alert('Error', error.message);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  if (loading) {
-    return (
-      <View className="flex-1 bg-white items-center justify-center">
-        <ActivityIndicator size="large" color="#3B82F6" />
-      </View>
-    );
-  }
-
-  return (
-    <View className="flex-1 bg-white px-6 py-8">
-      <Text className="text-3xl font-bold text-gray-900 mb-6">
-        Profile
-      </Text>
-
-      <View className="items-center mb-8">
-        <View className="w-24 h-24 rounded-full bg-blue-500 items-center justify-center mb-4">
-          <Text className="text-4xl">👤</Text>
-        </View>
-        <Text className="text-xl font-semibold text-gray-900">
-          {user?.displayName || 'User'}
-        </Text>
-        <Text className="text-gray-600">
-          {user?.email || 'No email'}
-        </Text>
-        {user?.emailVerified && (
-          <View className="bg-green-100 px-3 py-1 rounded-full mt-2">
-            <Text className="text-green-700 text-xs font-medium">✓ Verified</Text>
-          </View>
-        )}
-      </View>
-
-      <View className="gap-4">
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Edit Profile
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Settings
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity className="bg-gray-100 rounded-lg p-4">
-          <Text className="text-gray-900 font-medium">
-            Help & Support
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          className="bg-red-500 rounded-lg p-4 mt-4"
-          onPress={handleLogout}
-          disabled={loading}
-        >
-          <Text className="text-white font-semibold text-center">
-            Logout
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-*/
 
 import React, { useEffect, useState } from "react";
 import {
@@ -112,40 +14,96 @@ import {
   Alert,
   ActivityIndicator,
   ScrollView,
-  StyleSheet,
-  SafeAreaView,
+  Platform,
+  Modal,
+  TextInput,
+  Image,
+  Switch,
 } from "react-native";
 import { router } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { useAuth } from "../../src/modules/auth";
 import { ROUTES } from "../../src/navigation";
+import { ScreenBackground } from "../../src/shared/ScreenBackground";
+import type { UserData } from "../../src/shared/types";
 
 export default function ProfileScreen() {
-  const { user, logout, loading: authLoading } = useAuth();
-  const [userData, setUserData] = useState<any>(null);
+  const { user, login, signup, logout, updateProfile, loading: authLoading } = useAuth();
+  const [userData, setUserData] = useState<UserData | null>(null);
   const [fetchingData, setFetchingData] = useState(false);
+
+  // Modal states
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+
+  // Edit fields
+  const [newName, setNewName] = useState(user?.displayName || "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Settings states
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
   useEffect(() => {
     const fetchUserData = async () => {
       if (user?.uid) {
         setFetchingData(true);
         try {
-          // Updated to match the "user_abc123" format from your screenshot
           const userDoc = await getDoc(doc(db, "users", `user_${user.uid}`));
           if (userDoc.exists()) {
-            setUserData(userDoc.data());
+            setUserData(userDoc.data() as UserData);
           }
-        } catch (error) {
+        } catch (error: unknown) {
           console.error("Error fetching user data:", error);
+          Alert.alert("Connection Error", "Couldn't load your profile data.");
         } finally {
           setFetchingData(false);
         }
       }
     };
-
     fetchUserData();
   }, [user]);
+
+  const handleSaveProfile = async () => {
+    if (!newName.trim()) {
+      Alert.alert("Error", "Name cannot be empty");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await updateProfile({ displayName: newName.trim() });
+      setShowEditModal(false);
+      Alert.alert("Success", "Profile updated successfully!");
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Failed to update profile");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+
+    if (!result.canceled && result.assets[0].uri) {
+      setIsSaving(true);
+      try {
+        await updateProfile({ photoURL: result.assets[0].uri });
+        Alert.alert("Success", "Profile photo updated!");
+      } catch (error: any) {
+        Alert.alert("Error", error.message || "Failed to update photo");
+      } finally {
+        setIsSaving(false);
+      }
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert("Logout", "Are you sure you want to logout?", [
@@ -156,9 +114,10 @@ export default function ProfileScreen() {
         onPress: async () => {
           try {
             await logout();
-            router.replace(ROUTES.LOGIN);
-          } catch (error: any) {
-            Alert.alert("Error", error.message);
+            // Auth guard in _layout.tsx will handle redirection
+          } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : "Logout failed";
+            Alert.alert("Error", msg);
           }
         },
       },
@@ -167,374 +126,265 @@ export default function ProfileScreen() {
 
   if (authLoading || fetchingData) {
     return (
-      <View style={styles.loadingContainer}>
+      <View className="flex-1 bg-background items-center justify-center">
         <ActivityIndicator size="large" color="#3B82F6" />
       </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.content}>
-          {/* Header - following index.tsx style */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.headerTitle}>Profile</Text>
-              <Text style={styles.headerSubtitle}>
-                Manage your account settings
-              </Text>
-            </View>
-            <View style={styles.avatarMini}>
-              <Text style={styles.avatarTextMini}>
-                {user?.displayName?.charAt(0).toUpperCase() || "👤"}
-              </Text>
-            </View>
+    <ScreenBackground>
+      <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+        <View
+          className="p-6 pb-10"
+          style={{ paddingTop: Platform.OS === "web" ? 16 : 50 }}
+        >
+          <View className="mb-7 mt-2.5">
+            <Text className="text-[26px] font-extrabold text-white tracking-tight">Profile</Text>
+            <Text className="text-sm text-text-secondary font-medium">Manage your account</Text>
           </View>
 
-          {/* Profile Card */}
-          <View style={styles.profileCard}>
-            {/* Avatar and Info */}
-            <View style={styles.avatarSection}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>
-                  {user?.displayName?.charAt(0).toUpperCase() || "👤"}
-                </Text>
-              </View>
-              <Text style={styles.userName}>{user?.displayName || "User"}</Text>
-              <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
-              {/* Email Verification Badges (Commented out as requested)
-            {user?.emailVerified ? (
-              <View style={styles.verifiedBadge}>
-                <Text style={styles.verifiedIcon}>✓</Text>
-                <Text style={styles.verifiedText}>Email Verified</Text>
-              </View>
-            ) : (
-              <View style={styles.unverifiedBadge}>
-                <Text style={styles.unverifiedIcon}>⚠</Text>
-                <Text style={styles.unverifiedText}>Email Not Verified</Text>
-              </View>
-            )}
-            */}
+          <View className="bg-white/[0.06] rounded-2xl p-6 mb-6 border border-white/10 shadow-lg">
+            <View className="items-center mb-6">
+              <TouchableOpacity
+                className="w-[88px] h-[88px] rounded-full bg-primary items-center justify-center mb-4 shadow-lg"
+                onPress={handlePickImage}
+              >
+                {user?.photoURL && !user.photoURL.startsWith("blob:") ? (
+                  <Image source={{ uri: user.photoURL }} className="w-full h-full rounded-full" />
+                ) : (
+                  <Text className="text-white text-[40px] font-bold">
+                    {user?.displayName?.charAt(0).toUpperCase() || "?"}
+                  </Text>
+                )}
+                <View className="absolute bottom-0 right-0 bg-secondary w-[26px] h-[26px] rounded-[13px] items-center justify-center border-2 border-background">
+                  <Text className="text-black text-lg font-bold mt-[-2px]">+</Text>
+                </View>
+              </TouchableOpacity>
+              <Text className="text-2xl font-extrabold text-white mb-1">{user?.displayName || "User"}</Text>
+              <Text className="text-sm text-text-secondary">{user?.email || "No email"}</Text>
             </View>
 
-            {/* Stats Row */}
-            <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <Text style={styles.statValue}>
-                  {userData?.missionsCompleted || 0}
-                </Text>
-                <Text style={styles.statLabel}>Missions</Text>
+            <View className="flex-row justify-around pt-5 border-t border-white/10">
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">🚀</Text>
+                <Text className="text-[26px] font-black text-primary">{userData?.missionsCompleted || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Missions</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: "#9333EA" }]}>
-                  {userData?.totalPoints || 0}
-                </Text>
-                <Text style={styles.statLabel}>Points</Text>
+              <View className="w-px bg-white/10" />
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">💎</Text>
+                <Text className="text-[26px] font-black text-secondary">{userData?.totalPoints || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Points</Text>
               </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: "#10B981" }]}>
-                  {userData?.streak || 0}
-                </Text>
-                <Text style={styles.statLabel}>Streak</Text>
+              <View className="w-px bg-white/10" />
+              <View className="items-center">
+                <Text className="text-xl mb-1.5">🔥</Text>
+                <Text className="text-[26px] font-black text-accent">{userData?.streak || 0}</Text>
+                <Text className="text-[11px] text-muted mt-1 font-semibold tracking-wide">Streak</Text>
               </View>
             </View>
           </View>
 
-          {/* Menu Items */}
-          <View style={styles.menuContainer}>
-            {/* Edit Profile */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#DBEAFE" }]}>
-                <Text style={styles.menuEmoji}>✏️</Text>
+          <View className="gap-2.5 mb-6">
+            <TouchableOpacity
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => {
+                setNewName(user?.displayName || "");
+                setShowEditModal(true);
+              }}
+            >
+              <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">✏️</Text>
               </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Edit Profile</Text>
-                <Text style={styles.menuSubtitle}>
-                  Update your personal information
-                </Text>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Edit Profile</Text>
+                <Text className="text-muted text-xs mt-0.5">Update your info</Text>
               </View>
-              <Text style={styles.menuChevron}>›</Text>
+              <Text className="text-muted text-2xl font-light">›</Text>
             </TouchableOpacity>
 
-            {/* Settings */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#F3E8FF" }]}>
-                <Text style={styles.menuEmoji}>⚙️</Text>
+            <TouchableOpacity
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => setShowSettingsModal(true)}
+            >
+              <View className="w-11 h-11 rounded-xl bg-violet-400/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">⚙️</Text>
               </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Settings</Text>
-                <Text style={styles.menuSubtitle}>
-                  Preferences and notifications
-                </Text>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Settings</Text>
+                <Text className="text-muted text-xs mt-0.5">Preferences & notifications</Text>
               </View>
-              <Text style={styles.menuChevron}>›</Text>
+              <Text className="text-muted text-2xl font-light">›</Text>
             </TouchableOpacity>
 
-            {/* Help & Support */}
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: "#D1FAE5" }]}>
-                <Text style={styles.menuEmoji}>💬</Text>
+            <TouchableOpacity
+              className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center border border-white/[0.06]"
+              onPress={() => setShowHelpModal(true)}
+            >
+              <View className="w-11 h-11 rounded-xl bg-accent/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">💬</Text>
               </View>
-              <View style={styles.menuContent}>
-                <Text style={styles.menuTitle}>Help & Support</Text>
-                <Text style={styles.menuSubtitle}>Get help or contact us</Text>
+              <View className="flex-1">
+                <Text className="text-white font-bold text-base">Help & Support</Text>
+                <Text className="text-muted text-xs mt-0.5">Get help or contact us</Text>
               </View>
-              <Text style={styles.menuChevron}>›</Text>
+              <Text className="text-muted text-2xl font-light">›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-danger/10 rounded-2xl p-4 flex-row items-center border border-danger/15 mt-3"
+              onPress={handleLogout}
+            >
+              <View className="w-11 h-11 rounded-xl bg-danger/15 items-center justify-center mr-3.5">
+                <Text className="text-xl">🚪</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-danger font-bold text-base">Logout</Text>
+                <Text className="text-muted text-xs mt-0.5">Sign out of your account</Text>
+              </View>
+              <Text className="text-danger text-2xl font-light">›</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Logout Button */}
-          <TouchableOpacity
-            style={styles.logoutButton}
-            onPress={handleLogout}
-            disabled={authLoading}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.logoutText}>🚪 Logout</Text>
-          </TouchableOpacity>
-
-          {/* App Version */}
-          <View style={styles.versionContainer}>
-            <Text style={styles.versionText}>Territory of Care v1.0.0</Text>
+          <View className="items-center pb-6">
+            <Text className="text-muted text-[11px]">Territory of Care v4.3.1</Text>
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+
+      {/* --- MODALS --- */}
+
+      {/* Edit Profile Modal */}
+      <Modal visible={showEditModal} animationType="slide" transparent>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <Text className="text-2xl font-extrabold text-white mb-6">Edit Profile</Text>
+            <View className="mb-6">
+              <Text className="text-white text-sm mb-2.5 font-bold">Display Name</Text>
+              <TextInput
+                className="bg-white/5 rounded-2xl px-4 py-4 text-white text-base border border-white/20"
+                value={newName}
+                onChangeText={setNewName}
+                placeholder="Enter your name"
+                placeholderTextColor="rgba(255,255,255,0.3)"
+              />
+            </View>
+            <View className="flex-row gap-3">
+              <TouchableOpacity
+                className="flex-1 py-4 rounded-2xl items-center justify-center bg-white/5"
+                onPress={() => setShowEditModal(false)}
+              >
+                <Text className="text-text-secondary font-semibold">Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                className="flex-1 py-4 rounded-2xl items-center justify-center bg-primary"
+                onPress={handleSaveProfile}
+                disabled={isSaving}
+              >
+                {isSaving ? (
+                  <ActivityIndicator color="#FFF" size="small" />
+                ) : (
+                  <Text className="text-white font-bold">Save</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Settings Modal */}
+      <Modal visible={showSettingsModal} animationType="slide" transparent>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-extrabold text-white">Settings</Text>
+              <TouchableOpacity onPress={() => setShowSettingsModal(false)}>
+                <Text className="text-white text-2xl font-bold p-1">✕</Text>
+              </TouchableOpacity>
+            </View>
+            <View className="gap-4">
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🔊</Text>
+                  <View>
+                    <Text className="text-white text-base font-semibold">Sound Effects</Text>
+                    <Text className="text-muted text-xs">Game sounds and UX feedback</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={soundEnabled}
+                  onValueChange={setSoundEnabled}
+                  trackColor={{ false: "#333", true: "#3B82F6" }}
+                  thumbColor="#FFF"
+                />
+              </View>
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🔔</Text>
+                  <View>
+                    <Text className="text-white text-base font-semibold">Notifications</Text>
+                    <Text className="text-muted text-xs">Updates and reminders</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={notificationsEnabled}
+                  onValueChange={setNotificationsEnabled}
+                  trackColor={{ false: "#333", true: "#3B82F6" }}
+                  thumbColor="#FFF"
+                />
+              </View>
+              <View className="flex-row justify-between items-center py-3 border-b border-white/5">
+                <View className="flex-row items-center flex-1">
+                  <Text className="text-2xl mr-4">🌙</Text>
+                  <View>
+                    <Text className="text-white text-base font-semibold">Dark Mode</Text>
+                    <Text className="text-muted text-xs">System (Always On)</Text>
+                  </View>
+                </View>
+                <Switch value={true} disabled trackColor={{ false: "#333", true: "#3B82F6" }} />
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Help Modal */}
+      <Modal visible={showHelpModal} animationType="slide" transparent>
+        <View className="flex-1 bg-black/85 justify-center p-5">
+          <View className="bg-[#1A1B2E] rounded-2xl p-6 border border-white/15 shadow-lg">
+            <View className="flex-row justify-between items-center mb-6">
+              <Text className="text-2xl font-extrabold text-white">Help & Support</Text>
+              <TouchableOpacity onPress={() => setShowHelpModal(false)}>
+                <Text className="text-white text-2xl font-bold p-1">✕</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} className="max-h-[450px]">
+              <View className="mb-7">
+                <Text className="text-secondary text-xl font-extrabold mb-4">Frequently Asked Questions</Text>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">How do I earn diamonds?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Complete missions with high star ratings. Every star earned gives you diamonds!</Text>
+                </View>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">What are power-ups?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Power-ups help you solve puzzles or boost your score. Buy them in the Shop!</Text>
+                </View>
+                <View className="mb-3 bg-white/[0.06] p-4 rounded-2xl border border-white/5">
+                  <Text className="text-white font-extrabold text-[15px] mb-1.5">Can I reset my progress?</Text>
+                  <Text className="text-text-secondary text-sm leading-5">Yes, use the reset icon in the Territory Map screen.</Text>
+                </View>
+              </View>
+              <View className="mb-7">
+                <Text className="text-secondary text-xl font-extrabold mb-4">Contact Us</Text>
+                <Text className="text-white text-[15px] mb-2.5 font-semibold">Email: support@territoryofcare.com</Text>
+                <Text className="text-white text-[15px] mb-2.5 font-semibold">Discord: TerritoryOfCare#1234</Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </ScreenBackground>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    padding: 24,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 30,
-    marginTop: 10,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: "#6B7280",
-    fontWeight: "500",
-  },
-  avatarMini: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  avatarTextMini: {
-    fontSize: 20,
-    color: "#FFFFFF",
-    fontWeight: "bold",
-  },
-  profileCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
-    padding: 24,
-    marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-  },
-  avatarSection: {
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  avatarText: {
-    fontSize: 48,
-    color: "#FFFFFF",
-    fontWeight: "bold",
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 4,
-  },
-  userEmail: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 12,
-  },
-  verifiedBadge: {
-    backgroundColor: "#D1FAE5",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  verifiedIcon: {
-    color: "#047857",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginRight: 4,
-  },
-  verifiedText: {
-    color: "#047857",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  unverifiedBadge: {
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  unverifiedIcon: {
-    color: "#B45309",
-    fontSize: 12,
-    fontWeight: "bold",
-    marginRight: 4,
-  },
-  unverifiedText: {
-    color: "#B45309",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  statsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: "#F3F4F6",
-  },
-  statItem: {
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#2563EB",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#6B7280",
-    marginTop: 4,
-  },
-  statDivider: {
-    width: 1,
-    backgroundColor: "#E5E7EB",
-  },
-  menuContainer: {
-    gap: 12,
-    marginBottom: 24,
-  },
-  menuItem: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  menuIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 16,
-  },
-  menuEmoji: {
-    fontSize: 24,
-  },
-  menuContent: {
-    flex: 1,
-  },
-  menuTitle: {
-    color: "#111827",
-    fontWeight: "600",
-    fontSize: 16,
-  },
-  menuSubtitle: {
-    color: "#6B7280",
-    fontSize: 12,
-    marginTop: 2,
-  },
-  menuChevron: {
-    color: "#9CA3AF",
-    fontSize: 24,
-  },
-  logoutButton: {
-    backgroundColor: "#EF4444",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  logoutText: {
-    color: "#FFFFFF",
-    fontWeight: "bold",
-    textAlign: "center",
-    fontSize: 16,
-  },
-  versionContainer: {
-    alignItems: "center",
-    paddingBottom: 24,
-  },
-  versionText: {
-    color: "#9CA3AF",
-    fontSize: 11,
-  },
-});

@@ -2,6 +2,7 @@
  * ***********************************************************************************
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-02-17    Azim      Extracted SignupScreen as a standalone file
+ * v4.2.0      2026-02-21    Gemini    Clean signup with Earth icon, styled back button
  * ***********************************************************************************
  */
 
@@ -17,11 +18,13 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
+  Image,
 } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "../hooks/useAuth";
 import { ROUTES } from "../../../navigation";
+import { COLORS, SHADOWS, RADII } from "../../../shared/theme";
+import { ScreenBackground } from "../../../shared/ScreenBackground";
 
 export default function SignupScreen() {
   const [email, setEmail] = useState("");
@@ -62,20 +65,19 @@ export default function SignupScreen() {
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
-
     try {
       clearError();
       await signup({ email, password, displayName });
       Alert.alert("Success", "Account created successfully!", [
         { text: "OK", onPress: () => router.replace(ROUTES.HOME) },
       ]);
-    } catch (e: any) {
-      // Error is handled by useAuth and shown in UI
+    } catch (e: unknown) {
+      console.error("Signup error:", e);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenBackground>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.keyboardView}
@@ -86,33 +88,42 @@ export default function SignupScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.content}>
-            {/* Logo area - consistent with login */}
-            <View style={styles.logoContainer}>
-              <View style={styles.logoBox}>
-                <Text style={styles.logoEmoji}>🌱</Text>
+            {/* Back Button */}
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => router.back()}
+              disabled={loading}
+              accessibilityLabel="Go back"
+              accessibilityRole="button"
+            >
+              <View style={styles.backCircle}>
+                <Text style={styles.backArrow}>‹</Text>
               </View>
-              <Text style={styles.title}>Territory of Care</Text>
-              <Text style={styles.subtitle}>Sustainable Living, Gamified</Text>
+            </TouchableOpacity>
+
+            {/* Logo — small Earth */}
+            <View style={styles.logoContainer}>
+              <Image
+                source={require("../../../../assets/images/earth.png")}
+                style={styles.earthIcon}
+                resizeMode="contain"
+              />
+              <Text style={styles.title}>Join the Mission</Text>
+              <Text style={styles.subtitle}>
+                Create your account and start saving Earth
+              </Text>
             </View>
 
-            {/* Signup card */}
+            {/* Form Card */}
             <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.cardTitle}>✨ Create Account</Text>
-                <Text style={styles.cardSubtitle}>
-                  Join the sustainability movement
-                </Text>
-              </View>
-
               {error && (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorIcon}>⚠️</Text>
+                <View style={styles.errorContainer} accessibilityRole="alert">
+                  <View style={styles.errorDot} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               )}
 
               <View style={styles.form}>
-                {/* Full Name */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>FULL NAME</Text>
                   <View
@@ -124,18 +135,18 @@ export default function SignupScreen() {
                     <TextInput
                       style={styles.input}
                       placeholder="John Doe"
-                      placeholderTextColor="#9CA3AF"
+                      placeholderTextColor={COLORS.textDarkSecondary}
                       value={displayName}
                       onChangeText={setDisplayName}
                       onFocus={() => setFocusedInput("name")}
                       onBlur={() => setFocusedInput(null)}
                       autoCapitalize="words"
                       editable={!loading}
+                      accessibilityLabel="Full name"
                     />
                   </View>
                 </View>
 
-                {/* Email */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>EMAIL ADDRESS</Text>
                   <View
@@ -147,7 +158,7 @@ export default function SignupScreen() {
                     <TextInput
                       style={styles.input}
                       placeholder="you@example.com"
-                      placeholderTextColor="#9CA3AF"
+                      placeholderTextColor={COLORS.textDarkSecondary}
                       value={email}
                       onChangeText={setEmail}
                       onFocus={() => setFocusedInput("email")}
@@ -156,24 +167,23 @@ export default function SignupScreen() {
                       autoCapitalize="none"
                       autoComplete="email"
                       editable={!loading}
+                      accessibilityLabel="Email address"
                     />
                   </View>
                 </View>
 
-                {/* Password */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>PASSWORD</Text>
                   <View
                     style={[
                       styles.inputContainer,
-                      focusedInput === "password" &&
-                        styles.inputContainerFocused,
+                      focusedInput === "password" && styles.inputContainerFocused,
                     ]}
                   >
                     <TextInput
                       style={styles.input}
                       placeholder="••••••••"
-                      placeholderTextColor="#9CA3AF"
+                      placeholderTextColor={COLORS.textDarkSecondary}
                       value={password}
                       onChangeText={setPassword}
                       onFocus={() => setFocusedInput("password")}
@@ -181,30 +191,30 @@ export default function SignupScreen() {
                       secureTextEntry
                       autoComplete="password"
                       editable={!loading}
+                      accessibilityLabel="Password"
                     />
                   </View>
                 </View>
 
-                {/* Confirm Password */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>CONFIRM PASSWORD</Text>
                   <View
                     style={[
                       styles.inputContainer,
-                      focusedInput === "confirm" &&
-                        styles.inputContainerFocused,
+                      focusedInput === "confirm" && styles.inputContainerFocused,
                     ]}
                   >
                     <TextInput
                       style={styles.input}
                       placeholder="••••••••"
-                      placeholderTextColor="#9CA3AF"
+                      placeholderTextColor={COLORS.textDarkSecondary}
                       value={confirmPassword}
                       onChangeText={setConfirmPassword}
                       onFocus={() => setFocusedInput("confirm")}
                       onBlur={() => setFocusedInput(null)}
                       secureTextEntry
                       editable={!loading}
+                      accessibilityLabel="Confirm password"
                     />
                   </View>
                 </View>
@@ -214,179 +224,164 @@ export default function SignupScreen() {
                   onPress={handleSubmit}
                   disabled={loading}
                   activeOpacity={0.8}
+                  accessibilityLabel="Create Account"
+                  accessibilityRole="button"
                 >
                   {loading ? (
-                    <ActivityIndicator color="white" size="small" />
+                    <ActivityIndicator color={COLORS.textDark} size="small" />
                   ) : (
-                    <Text style={styles.buttonText}>🚀 Create Account</Text>
+                    <Text style={styles.buttonText}>Create Account</Text>
                   )}
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Toggle to login */}
+            {/* Toggle */}
             <View style={styles.toggleContainer}>
               <Text style={styles.toggleText}>Already have an account? </Text>
               <TouchableOpacity
                 onPress={() => router.push(ROUTES.LOGIN)}
                 disabled={loading}
+                accessibilityLabel="Sign In"
+                accessibilityRole="link"
               >
                 <Text style={styles.toggleLink}>Sign In</Text>
               </TouchableOpacity>
             </View>
-
-            {/* Back Button */}
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              disabled={loading}
-            >
-              <Text style={styles.backText}>← Back</Text>
-            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
   keyboardView: {
     flex: 1,
+    zIndex: 10,
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
   },
   content: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 28,
     paddingVertical: 40,
+  },
+  backButton: {
+    marginBottom: 24,
+    alignSelf: "flex-start",
+  },
+  backCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
+  backArrow: {
+    color: COLORS.textPrimary,
+    fontSize: 24,
+    fontWeight: "300",
+    marginTop: -2,
   },
   logoContainer: {
     alignItems: "center",
-    marginBottom: 32,
+    marginBottom: 28,
+    gap: 8,
   },
-  logoBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  logoEmoji: {
-    fontSize: 40,
+  earthIcon: {
+    width: 64,
+    height: 64,
+    marginBottom: 4,
   },
   title: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 4,
+    fontSize: 30,
+    fontWeight: "800",
+    color: COLORS.textPrimary,
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
-    color: "#6B7280",
+    color: COLORS.textSecondary,
+    textAlign: "center",
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 24,
+    backgroundColor: COLORS.glassWhite,
+    borderRadius: RADII.xl,
     padding: 24,
     marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  cardHeader: {
-    marginBottom: 24,
-  },
-  cardTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 4,
-  },
-  cardSubtitle: {
-    fontSize: 14,
-    color: "#6B7280",
+    ...SHADOWS.soft,
   },
   errorContainer: {
-    backgroundColor: "#FEF2F2",
+    backgroundColor: "rgba(239, 68, 68, 0.1)",
     borderLeftWidth: 4,
-    borderLeftColor: "#EF4444",
-    borderRadius: 8,
+    borderLeftColor: COLORS.danger,
+    borderRadius: RADII.sm,
     padding: 16,
     marginBottom: 16,
     flexDirection: "row",
     alignItems: "center",
   },
-  errorIcon: {
-    fontSize: 18,
-    marginRight: 8,
+  errorDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: COLORS.danger,
+    marginRight: 10,
   },
   errorText: {
-    color: "#B91C1C",
+    color: COLORS.danger,
     fontSize: 14,
     flex: 1,
   },
   form: {
-    gap: 16,
+    gap: 4,
   },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 14,
   },
   label: {
     fontSize: 11,
-    fontWeight: "600",
-    color: "#374151",
+    fontWeight: "700",
+    color: COLORS.textDarkSecondary,
     marginBottom: 8,
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   inputContainer: {
     borderWidth: 2,
-    borderColor: "#D1D5DB",
-    borderRadius: 12,
+    borderColor: "rgba(0,0,0,0.08)",
+    borderRadius: RADII.md,
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#FFFFFF",
+    paddingVertical: 14,
+    backgroundColor: "rgba(0,0,0,0.02)",
   },
   inputContainerFocused: {
-    borderColor: "#3B82F6",
-    backgroundColor: "#EFF6FF",
+    borderColor: COLORS.accent,
+    backgroundColor: "rgba(16,185,129,0.04)",
   },
   input: {
     fontSize: 16,
-    color: "#111827",
+    color: COLORS.textDark,
   },
   button: {
-    backgroundColor: "#2563EB",
-    borderRadius: 12,
+    backgroundColor: COLORS.secondary,
+    borderRadius: RADII.md,
     paddingVertical: 16,
     marginTop: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    ...SHADOWS.button,
+    shadowColor: COLORS.secondary,
   },
   buttonDisabled: {
-    backgroundColor: "#9CA3AF",
+    backgroundColor: COLORS.textDarkSecondary,
   },
   buttonText: {
-    color: "#FFFFFF",
+    color: COLORS.textDark,
     textAlign: "center",
-    fontWeight: "bold",
+    fontWeight: "800",
     fontSize: 16,
   },
   toggleContainer: {
@@ -396,20 +391,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   toggleText: {
-    color: "#6B7280",
+    color: COLORS.textSecondary,
     fontSize: 14,
   },
   toggleLink: {
-    color: "#2563EB",
+    color: COLORS.secondary,
     fontWeight: "bold",
-    fontSize: 14,
-  },
-  backButton: {
-    alignItems: "center",
-    paddingVertical: 12,
-  },
-  backText: {
-    color: "#6B7280",
     fontSize: 14,
   },
 });

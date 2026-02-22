@@ -2,67 +2,9 @@
  * ***********************************************************************************
  * VERSION     DATE          AUTHOR    DESCRIPTION
  * v1.0.0      2026-01-27    Ammar     Initial dashboard and navigation setup
- * v1.1.0      2026-02-17    Azim      Premium Dashboard UI with Firestore integration
- * v1.2.0      2026-02-17    Azim      Cleaned up test buttons (commented out)
+ * v4.3.0      2026-02-21    Gemini    Premium polished dashboard — vibrant cards, big points
  * ***********************************************************************************
  */
-
-// PREVIOUS CODE (Commented out as requested)
-// import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
-// import { router } from 'expo-router';
-// import { ROUTES } from '../../src/navigation';
-//
-// export default function HomeScreen() {
-//   return (
-//     <ScrollView className="flex-1 bg-white">
-//       <View className="px-6 py-8">
-//         <Text className="text-3xl font-bold text-gray-900 mb-2">
-//           Home
-//         </Text>
-//         <Text className="text-gray-600 mb-6">
-//           Welcome to your app!
-//         </Text>
-//
-//         <TouchableOpacity
-//           className="bg-blue-500 rounded-lg py-4 px-6 mb-6"
-//           onPress={() => router.push(ROUTES.PRODUCTS)}
-//         >
-//           <Text className="text-white font-semibold text-center text-lg">
-//             View Products 🛍️
-//           </Text>
-//         </TouchableOpacity>
-//
-//         // Example cards
-//         <View className="bg-blue-50 rounded-xl p-6 mb-4">
-//           <Text className="text-xl font-semibold text-blue-900 mb-2">
-//             🎯 Quick Start
-//           </Text>
-//           <Text className="text-blue-700">
-//             Start building your features in the modules folder
-//           </Text>
-//         </View>
-//
-//         <View className="bg-green-50 rounded-xl p-6 mb-4">
-//           <Text className="text-xl font-semibold text-green-900 mb-2">
-//             📁 Modular Structure
-//           </Text>
-//           <Text className="text-green-700">
-//             Organized by features for easy scaling
-//           </Text>
-//         </View>
-//
-//         <View className="bg-purple-50 rounded-xl p-6">
-//           <Text className="text-xl font-semibold text-purple-900 mb-2">
-//             🎨 Styled with NativeWind
-//           </Text>
-//           <Text className="text-purple-700">
-//             Use Tailwind classes for styling
-//           </Text>
-//         </View>
-//       </View>
-//     </ScrollView>
-//   );
-// }
 
 import React, { useEffect, useState } from "react";
 import {
@@ -70,392 +12,234 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  Dimensions,
-  ActivityIndicator,
+  useWindowDimensions,
   Alert,
+  Platform,
 } from "react-native";
 import { router } from "expo-router";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../../src/config/firebase/config";
 import { ROUTES } from "../../src/navigation";
 import { useAuth } from "../../src/modules/auth";
-import { testGenerateMissions } from "../../src/shared/services/ai";
-
-const { width } = Dimensions.get("window");
+import { ScreenBackground } from "../../src/shared/ScreenBackground";
+import type { UserData } from "../../src/shared/types";
+import { loadOrCreateGame } from "../../src/modules/game/gameService";
+import { LEVEL_TITLES, getLevelProgress, getXPForNextLevel, GameState } from "../../src/modules/game/types";
 
 export default function HomeScreen() {
   const { user } = useAuth();
-  const [userData, setUserData] = useState<any>(null);
+  const { width } = useWindowDimensions();
+  const [userData, setUserData] = useState<UserData | null>(null);
+  const [gameState, setGameState] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(false);
-  const [genLoading, setGenLoading] = useState(false);
-
-  const handleGenerateMissions = async () => {
-    setGenLoading(true);
-    try {
-      await testGenerateMissions();
-      Alert.alert("Success", "Check console for 15 generated missions!");
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to generate missions");
-    }
-    setGenLoading(false);
-  };
 
   useEffect(() => {
     const fetchUserData = async () => {
       if (user?.uid) {
         setLoading(true);
         try {
-          // Match the "user_abc123" format from your screenshot
           const userDoc = await getDoc(doc(db, "users", `user_${user.uid}`));
           if (userDoc.exists()) {
-            setUserData(userDoc.data());
+            setUserData(userDoc.data() as UserData);
           }
-        } catch (error) {
+          // Also load game state for XP/level
+          const game = await loadOrCreateGame(user.uid);
+          setGameState(game);
+        } catch (error: unknown) {
           console.error("Error fetching user data:", error);
+          Alert.alert("Connection Error", "Couldn't load your data. Try again later.");
         } finally {
           setLoading(false);
         }
       }
     };
-
     fetchUserData();
   }, [user]);
 
+  const cardWidth = (width - 48 - 14) / 2;
+
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.content}>
+    <ScreenBackground>
+      <ScrollView className="flex-1 z-10" showsVerticalScrollIndicator={false}>
+        <View
+          className="p-6 pb-10"
+          style={{ paddingTop: Platform.OS === "web" ? 16 : 50 }}
+        >
           {/* Header */}
-          <View style={styles.header}>
+          <View className="flex-row justify-between items-center mb-7 mt-2.5">
             <View>
-              <Text style={styles.greeting}>Hello,</Text>
-              <Text style={styles.userName}>
-                {user?.displayName || "Eco Hero"} 👋
+              <Text className="text-[15px] text-text-secondary font-medium">
+                Hello,
+              </Text>
+              <Text className="text-2xl font-extrabold text-white tracking-tight">
+                {user?.displayName || "Eco Hero"}
               </Text>
             </View>
-            <View style={styles.avatarMini}>
-              <Text style={styles.avatarTextMini}>
-                {user?.displayName?.charAt(0).toUpperCase() || "👤"}
+            <View className="w-12 h-12 rounded-full bg-primary items-center justify-center shadow-lg">
+              <Text className="text-xl text-white font-bold">
+                {user?.displayName?.charAt(0).toUpperCase() || "?"}
               </Text>
             </View>
           </View>
 
           {/* Points Card */}
-          <View style={styles.pointsCard}>
-            <View style={styles.pointsContent}>
-              <Text style={styles.pointsLabel}>Available Points</Text>
-              <Text style={styles.pointsValue}>
-                {loading
-                  ? "..."
-                  : userData?.totalPoints?.toLocaleString() || "0"}
-              </Text>
-              <View style={styles.levelBadge}>
-                <Text style={styles.levelText}>
-                  Level {userData?.level || 1}:{" "}
-                  {userData?.level > 3 ? "Earth Guardian" : "Eco Novice"}
+          <View className="mb-8 rounded-2xl shadow-lg">
+            <View className="bg-white/[0.07] rounded-2xl p-5 border border-white/10">
+              <View className="flex-row justify-between items-start mb-4">
+                <View>
+                  <Text className="text-text-secondary text-[13px] font-medium mb-1.5">
+                    Available Points
+                  </Text>
+                  <Text className="text-white text-5xl font-black tracking-tight">
+                    {loading ? "..." : (gameState?.totalScore ?? userData?.totalPoints ?? 0).toLocaleString()}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  className="w-[52px] h-[52px] rounded-xl bg-primary/15 items-center justify-center"
+                  onPress={() => router.push(ROUTES.SHOP)}
+                >
+                  <Text className="text-[26px]">💎</Text>
+                  <Text className="text-[#C4B5FD] text-[13px] font-extrabold mt-0.5">
+                    {gameState?.diamonds || 0}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+              <View className="flex-row justify-between items-center mb-3">
+                <View className="flex-row items-center bg-accent/10 px-3 py-1 rounded-full gap-1.5">
+                  <Text className="text-accent text-[8px]">●</Text>
+                  <Text className="text-accent text-xs font-bold">
+                    Level {gameState?.level || 1} · {LEVEL_TITLES[gameState?.level || 1] || "Eco Novice"}
+                  </Text>
+                </View>
+                <Text className="text-muted text-xs font-semibold">
+                  {gameState?.xp || 0} / {getXPForNextLevel(gameState?.level || 1)} XP
                 </Text>
               </View>
-            </View>
-            <View style={styles.pointsIcon}>
-              <Text style={styles.pointsEmoji}>💎</Text>
+              <View className="h-1 bg-white/10 rounded overflow-hidden">
+                <View
+                  className="h-full bg-primary rounded"
+                  style={{
+                    width: `${getLevelProgress(gameState?.xp || 0, gameState?.level || 1) * 100}%`,
+                  }}
+                />
+              </View>
             </View>
           </View>
 
           {/* Quick Actions */}
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionGrid}>
+          <Text className="text-xl font-extrabold text-white mb-4 tracking-tight">
+            Quick Actions
+          </Text>
+          <View className="flex-row flex-wrap justify-between mb-6">
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: "#EFF6FF" }]}
-              onPress={() => router.push(ROUTES.HOME)} // Placeholder for Missions
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push(ROUTES.GAME_SETUP)}
             >
-              <View
-                style={[styles.actionIconBox, { backgroundColor: "#3B82F6" }]}
-              >
-                <Text style={styles.actionEmoji}>🎮</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-primary/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🚀</Text>
               </View>
-              <Text style={styles.actionLabel}>Missions</Text>
+              <Text className="text-base font-bold text-white mb-0.5">
+                Missions
+              </Text>
+              <Text className="text-xs text-muted font-medium">Play now</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: "#ECFDF5" }]}
-              onPress={() => router.push(ROUTES.PRODUCTS)}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push(ROUTES.SHOP)}
             >
-              <View
-                style={[styles.actionIconBox, { backgroundColor: "#10B981" }]}
-              >
-                <Text style={styles.actionEmoji}>🛍️</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-violet-500/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">💎</Text>
               </View>
-              <Text style={styles.actionLabel}>Market</Text>
+              <Text className="text-base font-bold text-white mb-0.5">Shop</Text>
+              <Text className="text-xs text-muted font-medium">
+                Hints & Power‑ups
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: "#FFF7ED" }]}
-              onPress={() => router.push(ROUTES.PROFILE)}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push("/(tabs)/leaderboard")}
             >
-              <View
-                style={[styles.actionIconBox, { backgroundColor: "#F59E0B" }]}
-              >
-                <Text style={styles.actionEmoji}>🏆</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-amber-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🏆</Text>
               </View>
-              <Text style={styles.actionLabel}>Rankings</Text>
+              <Text className="text-base font-bold text-white mb-0.5">
+                Rankings
+              </Text>
+              <Text className="text-xs text-muted font-medium">Leaderboard</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.actionCard, { backgroundColor: "#F5F3FF" }]}
-              onPress={() => router.push(ROUTES.PROFILE)}
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => Alert.alert("Coming Soon", "Social features coming soon!")}
             >
-              <View
-                style={[styles.actionIconBox, { backgroundColor: "#8B5CF6" }]}
-              >
-                <Text style={styles.actionEmoji}>👥</Text>
+              <View className="w-12 h-12 rounded-[14px] bg-violet-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">👥</Text>
               </View>
-              <Text style={styles.actionLabel}>Social</Text>
+              <Text className="text-base font-bold text-white mb-0.5">Social</Text>
+              <Text className="text-xs text-muted font-medium">3 friends</Text>
             </TouchableOpacity>
           </View>
 
+          {/* Play Territory CTA */}
           <TouchableOpacity
-            style={styles.aiButton}
-            onPress={handleGenerateMissions}
-            disabled={genLoading}
+            className="bg-secondary rounded-2xl py-4 px-5 mb-8 shadow-lg"
+            onPress={() => router.push(ROUTES.GAME_SETUP)}
           >
-            {genLoading ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <Text style={styles.aiButtonText}>
-                🎮 Test AI Mission Generator
+            <View className="flex-row items-center justify-center gap-2.5">
+              <Text className="text-xl">🌍</Text>
+              <Text className="text-slate-800 text-base font-extrabold">
+                Play Territory of Care
               </Text>
-            )}
+            </View>
           </TouchableOpacity>
 
-          {/* Achievement Highlight */}
-          <Text style={styles.sectionTitle}>Recent Achievements</Text>
-          <View style={styles.achievementList}>
-            <View style={styles.achievementCard}>
-              <View style={styles.achievementIcon}>
-                <Text style={styles.achievementEmoji}>🌊</Text>
+          {/* Achievements */}
+          <Text className="text-xl font-extrabold text-white mb-4 tracking-tight">
+            Recent Achievements
+          </Text>
+          <View className="gap-2.5">
+            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
+              <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center">
+                <Text className="text-[22px]">💧</Text>
               </View>
-              <View style={styles.achievementInfo}>
-                <Text style={styles.achievementTitle}>Water Saver</Text>
-                <Text style={styles.achievementDate}>Unlocked yesterday</Text>
+              <View className="flex-1">
+                <Text className="text-[15px] font-bold text-white">
+                  Water Saver
+                </Text>
+                <Text className="text-xs text-muted mt-0.5">
+                  Unlocked yesterday
+                </Text>
               </View>
-              <Text style={styles.achievementPoints}>+50 XP</Text>
+              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
+                <Text className="text-[13px] font-bold text-accent">+50 XP</Text>
+              </View>
             </View>
 
-            <View style={styles.achievementCard}>
-              <View style={styles.achievementIcon}>
-                <Text style={styles.achievementEmoji}>♻️</Text>
+            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
+              <View className="w-11 h-11 rounded-xl bg-accent/15 items-center justify-center">
+                <Text className="text-[22px]">♻️</Text>
               </View>
-              <View style={styles.achievementInfo}>
-                <Text style={styles.achievementTitle}>Recycle King</Text>
-                <Text style={styles.achievementDate}>Unlocked 3 days ago</Text>
+              <View className="flex-1">
+                <Text className="text-[15px] font-bold text-white">
+                  Recycle King
+                </Text>
+                <Text className="text-xs text-muted mt-0.5">
+                  Unlocked 3 days ago
+                </Text>
               </View>
-              <Text style={styles.achievementPoints}>+100 XP</Text>
+              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
+                <Text className="text-[13px] font-bold text-accent">+100 XP</Text>
+              </View>
             </View>
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F9FAFB",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    padding: 24,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 30,
-    marginTop: 10,
-  },
-  greeting: {
-    fontSize: 16,
-    color: "#6B7280",
-    fontWeight: "500",
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#111827",
-  },
-  avatarMini: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: "#3B82F6",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-  avatarTextMini: {
-    fontSize: 20,
-    color: "#FFFFFF",
-    fontWeight: "bold",
-  },
-  pointsCard: {
-    backgroundColor: "#111827",
-    borderRadius: 24,
-    padding: 24,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
-    shadowRadius: 15,
-    elevation: 8,
-  },
-  pointsContent: {
-    flex: 1,
-  },
-  pointsLabel: {
-    color: "#9CA3AF",
-    fontSize: 14,
-    fontWeight: "500",
-    marginBottom: 4,
-  },
-  pointsValue: {
-    color: "#FFFFFF",
-    fontSize: 36,
-    fontWeight: "800",
-    marginBottom: 12,
-  },
-  levelBadge: {
-    backgroundColor: "#374151",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 100,
-    alignSelf: "flex-start",
-  },
-  levelText: {
-    color: "#10B981",
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-  pointsIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#1F2937",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pointsEmoji: {
-    fontSize: 30,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#111827",
-    marginBottom: 16,
-  },
-  actionGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: 32,
-  },
-  actionCard: {
-    width: (width - 48 - 15) / 2,
-    padding: 20,
-    borderRadius: 20,
-    marginBottom: 15,
-    alignItems: "center",
-  },
-  actionIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-  },
-  actionEmoji: {
-    fontSize: 24,
-  },
-  actionLabel: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#1F2937",
-  },
-  achievementList: {
-    gap: 12,
-  },
-  achievementCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  achievementIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "#F3F4F6",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: 16,
-  },
-  achievementEmoji: {
-    fontSize: 24,
-  },
-  achievementInfo: {
-    flex: 1,
-  },
-  achievementTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#111827",
-  },
-  achievementDate: {
-    fontSize: 12,
-    color: "#6B7280",
-    marginTop: 2,
-  },
-  achievementPoints: {
-    fontSize: 14,
-    fontWeight: "bold",
-    color: "#10B981",
-  },
-  aiButton: {
-    backgroundColor: "#10B981",
-    borderRadius: 20,
-    paddingVertical: 16,
-    marginBottom: 32,
-    shadowColor: "#10B981",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  aiButtonText: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-});
