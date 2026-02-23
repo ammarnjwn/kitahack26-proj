@@ -1,3 +1,7 @@
+// ⚠️ MUST be first import — patches AbortSignal.any for Hermes (React Native)
+// firebase/ai relies on AbortSignal.any which doesn't exist in Hermes
+import 'abortcontroller-polyfill/dist/abortcontroller-polyfill-only';
+
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import "../global.css";

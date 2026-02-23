@@ -12,7 +12,7 @@ import { useAuth } from '../../../modules/auth';
 import { loadOrCreateGame, completeMission, useInventoryItem } from '../gameService';
 import { GameState, XP_PER_STAR, DIAMONDS_PER_STAR } from '../types';
 import * as ImagePicker from 'expo-image-picker';
-import { analyzeImage, generatePhotoMissionForTerritory, type GeneratedPhotoMission } from '../../../shared/services/ai';
+import { verifyMissionPhoto, generatePhotoMissionForTerritory, type GeneratedPhotoMission } from '../../../shared/services/ai';
 import { COLORS, RADII } from '../../../shared/theme';
 import { ScreenBackground } from '../../../shared/ScreenBackground';
 
@@ -72,6 +72,8 @@ export default function MissionPathScreen({ modalProps }: { modalProps?: Mission
     const [scoreBoosterActive, setScoreBoosterActive] = useState(false);
     const [generatedPhotoMission, setGeneratedPhotoMission] = useState<GeneratedPhotoMission | null>(null);
     const [photoMissionLoading, setPhotoMissionLoading] = useState(false);
+    // Captured photo — MUST be set before verification can run
+    const [capturedBase64, setCapturedBase64] = useState<string | null>(null);
 
     useEffect(() => {
         if (modalProps) return;
@@ -116,6 +118,7 @@ export default function MissionPathScreen({ modalProps }: { modalProps?: Mission
         setQuizAttempts(0); setEarnedStars(0);
         setHintUsed(false); setEliminatedOptions([]); setPhotoClueText(null);
         setStarShieldActive(false); setScoreBoosterActive(false);
+        setCapturedBase64(null); // reset any previous photo
     };
 
     const useQuizHint = async () => {
@@ -182,8 +185,9 @@ export default function MissionPathScreen({ modalProps }: { modalProps?: Mission
         }
     };
 
-    const handlePhotoChallenge = async () => {
-        if (selectedMission === null || !user?.uid) return;
+    // Step 1: Open camera and store the photo — does NOT verify or award points
+    const handleTakePhoto = async () => {
+        if (selectedMission === null) return;
         try {
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
             if (status !== 'granted') {
@@ -198,31 +202,40 @@ export default function MissionPathScreen({ modalProps }: { modalProps?: Mission
                 ? await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.5 })
                 : await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], base64: true, quality: 0.5 });
             if (result.canceled) return;
-            setSubmitting(true);
-            const m = missions[selectedMission];
-            const target = (m.type === 'photo' && generatedPhotoMission ? generatedPhotoMission.targetObject : m.targetObject) || m.targetObject;
             const { base64 } = result.assets[0];
-            if (!base64) { Alert.alert('Error', 'Failed to capture'); setSubmitting(false); return; }
+            if (!base64) { Alert.alert('Error', 'Failed to capture image'); return; }
+            setCapturedBase64(base64); // store for verification step
+        } catch (error) {
+            console.error('handleTakePhoto error:', error);
+            Alert.alert('Camera Error', 'Failed to open camera. Please try again.');
+        }
+    };
 
-            const prompt = `Evaluate this photo for a sustainability game mission. Target: "${target}"
-Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
-
-            const v = await analyzeImage(base64, prompt);
-            if (v.toUpperCase().includes('NO')) {
+    // Step 2: Send stored photo to Vertex AI — awards points ONLY if AI passes it
+    const handleVerifyPhoto = async () => {
+        if (selectedMission === null || !user?.uid || !capturedBase64) return;
+        const m = missions[selectedMission];
+        const target = (m.type === 'photo' && generatedPhotoMission
+            ? generatedPhotoMission.targetObject
+            : m.targetObject) || m.targetObject;
+        setSubmitting(true);
+        try {
+            // ✅ Snap & Verify — Vertex AI via Firebase AI Logic
+            const verification = await verifyMissionPhoto(capturedBase64, target);
+            if (!verification.passed) {
                 setIsCorrect(false); setEarnedStars(0); setShowResult(true);
             } else {
-                const starMatch = v.match(/STARS:\s*(\d)/i);
-                const stars = starMatch ? Math.min(3, Math.max(1, parseInt(starMatch[1]))) : 2;
+                // 95+ → 3★, 90–94 → 2★, 80–89 → 1★
+                const stars = verification.confidence >= 95 ? 3 : verification.confidence >= 90 ? 2 : 1;
                 setEarnedStars(stars); setIsCorrect(true); setShowResult(true);
                 setGame(await completeMission(user.uid, game, territoryIndex, selectedMission, stars, scoreBoosterActive));
                 if (scoreBoosterActive) setScoreBoosterActive(false);
             }
-            setSubmitting(false);
-        } catch {
-            const stars = 1; setEarnedStars(stars);
-            setGame(await completeMission(user!.uid, game, territoryIndex, selectedMission!, stars));
-            setIsCorrect(true); setShowResult(true); setSubmitting(false);
+        } catch (error) {
+            console.error('handleVerifyPhoto error:', error);
+            Alert.alert('Verification Error', 'Could not verify your photo. Please try again.');
         }
+        setSubmitting(false);
     };
 
     const closeModal = () => {
@@ -232,6 +245,7 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
         }
         setSelectedMission(null); setSelectedAnswer(null); setShowResult(false);
         setGeneratedPhotoMission(null); setPhotoMissionLoading(false);
+        setCapturedBase64(null);
         setQuizAttempts(0); setEarnedStars(0);
         if (showResult && isCorrect && missions.every(m => m.completed)) handleBack();
     };
@@ -244,7 +258,7 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
         setPhotoMissionLoading(true);
         generatePhotoMissionForTerritory(territory.name, territory.sdgType)
             .then(setGeneratedPhotoMission)
-            .catch(() => {})
+            .catch(() => { })
             .finally(() => setPhotoMissionLoading(false));
     }, [selectedMission, territory?.name, territory?.sdgType, activeMission?.type]);
 
@@ -450,23 +464,52 @@ Respond EXACTLY as: STARS: [1-3] or NO. Then explain.`;
                                             </View>
                                         ) : (
                                             <>
-                                        <View style={styles.photoTarget}>
-                                            <Text style={styles.photoTargetText}>Find & Snap: <Text style={{ fontWeight: '800', color: '#FFF' }}>{(displayMission ?? activeMission).targetObject}</Text></Text>
-                                        </View>
-                                        {photoClueText && <View style={styles.clueBox}><Text style={styles.clueBoxText}>{photoClueText}</Text></View>}
-                                        <View style={styles.powerUpRow}>
-                                            <TouchableOpacity style={[styles.powerUpBtn, !!photoClueText && styles.powerUpUsed]} onPress={usePhotoClue} disabled={!!photoClueText}>
-                                                <Text style={styles.powerUpEmoji}>🔍</Text>
-                                                <Text style={styles.powerUpLabel}>Clue</Text>
-                                            </TouchableOpacity>
-                                            <TouchableOpacity style={[styles.powerUpBtn, scoreBoosterActive && styles.powerUpUsed]} onPress={useScoreBooster} disabled={scoreBoosterActive}>
-                                                <Text style={styles.powerUpEmoji}>⚡</Text>
-                                                <Text style={styles.powerUpLabel}>Boost</Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                        <TouchableOpacity style={[styles.actionBtn, { backgroundColor: theme.main }]} onPress={handlePhotoChallenge} disabled={submitting || photoMissionLoading}>
-                                            {submitting ? <ActivityIndicator color="#FFF" /> : <Text style={[styles.actionBtnText, { color: '#FFF' }]}>CAMERA</Text>}
-                                        </TouchableOpacity>
+                                                <View style={styles.photoTarget}>
+                                                    <Text style={styles.photoTargetText}>Find & Snap: <Text style={{ fontWeight: '800', color: '#FFF' }}>{(displayMission ?? activeMission).targetObject}</Text></Text>
+                                                </View>
+                                                {photoClueText && <View style={styles.clueBox}><Text style={styles.clueBoxText}>{photoClueText}</Text></View>}
+                                                <View style={styles.powerUpRow}>
+                                                    <TouchableOpacity style={[styles.powerUpBtn, !!photoClueText && styles.powerUpUsed]} onPress={usePhotoClue} disabled={!!photoClueText}>
+                                                        <Text style={styles.powerUpEmoji}>🔍</Text>
+                                                        <Text style={styles.powerUpLabel}>Clue</Text>
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity style={[styles.powerUpBtn, scoreBoosterActive && styles.powerUpUsed]} onPress={useScoreBooster} disabled={scoreBoosterActive}>
+                                                        <Text style={styles.powerUpEmoji}>⚡</Text>
+                                                        <Text style={styles.powerUpLabel}>Boost</Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                                {/* Step 1: Take Photo */}
+                                                <TouchableOpacity
+                                                    style={[styles.actionBtn, { backgroundColor: theme.main }]}
+                                                    onPress={handleTakePhoto}
+                                                    disabled={submitting || photoMissionLoading}
+                                                >
+                                                    <Text style={[styles.actionBtnText, { color: '#FFF' }]}>
+                                                        {capturedBase64 ? '🔄 RETAKE PHOTO' : '📷 TAKE PHOTO'}
+                                                    </Text>
+                                                </TouchableOpacity>
+
+                                                {/* Photo captured indicator */}
+                                                {capturedBase64 && (
+                                                    <View style={styles.photoCapturedBadge}>
+                                                        <Text style={styles.photoCapturedText}>✅ Photo captured — tap Verify to check</Text>
+                                                    </View>
+                                                )}
+
+                                                {/* Step 2: Verify — disabled until photo taken */}
+                                                <TouchableOpacity
+                                                    style={[styles.actionBtn, {
+                                                        backgroundColor: capturedBase64 ? ACTIVE_COLOR : 'rgba(255,255,255,0.1)',
+                                                        marginTop: 8,
+                                                    }]}
+                                                    onPress={handleVerifyPhoto}
+                                                    disabled={!capturedBase64 || submitting || photoMissionLoading}
+                                                >
+                                                    {submitting
+                                                        ? <ActivityIndicator color="#1A1D2E" />
+                                                        : <Text style={[styles.actionBtnText, { color: capturedBase64 ? '#1A1D2E' : 'rgba(255,255,255,0.3)' }]}>✅ VERIFY</Text>
+                                                    }
+                                                </TouchableOpacity>
                                             </>
                                         )}
                                     </View>
@@ -558,4 +601,6 @@ const styles = StyleSheet.create({
     powerUpLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '800' },
     clueBox: { backgroundColor: 'rgba(59,130,246,0.1)', borderRadius: 12, padding: 14, marginTop: 10, borderWidth: 1, borderColor: 'rgba(59,130,246,0.2)' },
     clueBoxText: { color: '#93C5FD', fontSize: 13, textAlign: 'center' },
+    photoCapturedBadge: { backgroundColor: 'rgba(16,185,129,0.15)', borderRadius: 12, padding: 12, marginTop: 10, borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)', width: '100%' },
+    photoCapturedText: { color: '#6EE7B7', fontSize: 13, fontWeight: '700', textAlign: 'center' },
 });

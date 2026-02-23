@@ -1,33 +1,34 @@
 // src/shared/services/ai.ts
-// ✅ Direct Gemini connection - Works with Expo Go!
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// ✅ Firebase AI Logic (Vertex AI backend) — No API key, uses Firebase Auth
+import { getAI, getGenerativeModel, VertexAIBackend } from 'firebase/ai';
+import app from '../../config/firebase/config';
 
-// Available Gemini models
+// Available Gemini models via Vertex AI
 export const GEMINI_MODELS = {
-  FLASH: 'gemini-1.5-flash-latest',    // ⚡ Fastest, cheapest, best for hackathons
-  FLASH_8B: 'gemini-1.5-flash-8b',     // 🔥 Even faster, smaller model
-  PRO: 'gemini-1.5-pro-latest',        // 🎯 Most capable, slower, more expensive
-  PRO_EXP: 'gemini-2.0-flash-exp',     // 🚀 Experimental, latest features
-  FLASH_3: 'gemini-3-flash-preview',       // 🌟 Gemini 3 Preview
+  FLASH: 'gemini-2.0-flash',         // ⚡ Current stable, fast
+  PRO: 'gemini-2.0-flash-001',     // 🎯 Pinned stable version
+  FLASH_LITE: 'gemini-2.0-flash-lite', // 🔥 Lightweight, cheapest
 } as const;
 
-// Initialize Gemini AI
-const genAI = new GoogleGenerativeAI(process.env.EXPO_PUBLIC_GEMINI_API_KEY || '');
+// Initialize Firebase AI Logic with Vertex AI backend (IAM auth, no API key)
+const ai = getAI(app, { backend: new VertexAIBackend() });
 
-// Default model - Change this to switch models globally
-const DEFAULT_MODEL = GEMINI_MODELS.FLASH_3;
+// Default model
+const DEFAULT_MODEL = GEMINI_MODELS.FLASH;
 
 /**
- * Get Gemini model instance
+ * Get Gemini model instance via Firebase AI Logic (Vertex AI)
  */
 const getModel = (modelName: string = DEFAULT_MODEL) => {
-  return genAI.getGenerativeModel({ model: modelName });
+  return getGenerativeModel(ai, { model: modelName });
 };
 
+// ─────────────────────────────────────────────
+// CORE UTILITIES
+// ─────────────────────────────────────────────
+
 /**
- * Generate text using Gemini
- * @param prompt - Text prompt to generate from
- * @param modelName - Optional model to use (default: gemini-1.5-flash)
+ * Generate text using Gemini via Vertex AI
  */
 export const generateText = async (
   prompt: string,
@@ -38,16 +39,15 @@ export const generateText = async (
     const result = await model.generateContent(prompt);
     return result.response.text();
   } catch (error) {
-    console.error('AI generateText error:', error);
+    console.error('❌ generateText error:', error);
     throw error;
   }
 };
 
 /**
- * Analyze image using Gemini Vision
- * @param imageBase64 - Base64 encoded image
- * @param prompt - Optional custom prompt
- * @param modelName - Optional model to use (default: gemini-1.5-flash)
+ * Analyze image using Gemini Vision via Vertex AI
+ * @param imageBase64 - Base64 encoded image (no data URI prefix)
+ * @param prompt - Analysis prompt
  */
 export const analyzeImage = async (
   imageBase64: string,
@@ -67,31 +67,99 @@ export const analyzeImage = async (
     ]);
     return result.response.text();
   } catch (error) {
-    console.error('AI analyzeImage error:', error);
+    console.error('❌ analyzeImage error:', error);
     throw error;
   }
 };
 
+// ─────────────────────────────────────────────
+// SNAP & VERIFY — Photo Mission Verification
+// ─────────────────────────────────────────────
+
 /**
- * Generate mission/task based on context
- * @param userContext - Context for mission generation
- * @param difficulty - Optional difficulty level
- * @param modelName - Optional model to use (default: gemini-1.5-flash)
+ * Result schema for mission photo verification
  */
-export const generateMission = async (
-  userContext: string,
-  difficulty?: 'easy' | 'medium' | 'hard',
-  modelName?: string
-): Promise<string> => {
-  const difficultyText = difficulty ? ` The difficulty should be ${difficulty}.` : '';
-  const prompt = `Generate a creative and engaging mission or task for a user based on this context: ${userContext}.${difficultyText} Return only the mission description in 2-3 sentences.`;
-  
-  return generateText(prompt, modelName);
+export interface VerifyMissionResult {
+  passed: boolean;
+  confidence: number; // 0–100
+  reason: string;
+}
+
+/**
+ * Verify a user-submitted photo against a mission target using Vertex AI.
+ * Strict visual-only evaluation. Confidence < 80 auto-fails.
+ *
+ * @param imageBase64 - Raw base64 image (no data URI prefix)
+ * @param missionTarget - The concrete object/scene the photo must show
+ */
+export const verifyMissionPhoto = async (
+  imageBase64: string,
+  missionTarget: string
+): Promise<VerifyMissionResult> => {
+  // ❌ Never allow verification without real image data
+  if (!imageBase64 || imageBase64.trim().length === 0) {
+    throw new Error('No image captured. Please take a photo before verifying.');
+  }
+  if (!missionTarget || missionTarget.trim().length === 0) {
+    throw new Error('Mission target is missing.');
+  }
+
+  const prompt = `You are a strict photo verification AI for a gamified sustainability education app.
+
+Mission target: "${missionTarget}"
+
+Your job: Decide if the photo CLEARLY shows the mission target based ONLY on visual evidence.
+
+Rules:
+- Be strict and fair. Do NOT make assumptions or use external knowledge.
+- If the image is unclear, blurry, or off-topic → FAIL.
+- If visual confidence is below 80% → FAIL.
+- confidence should reflect how clearly the target appears (0–100).
+
+Return ONLY a valid JSON object. No markdown, no extra text:
+{"passed": <boolean>, "confidence": <number 0-100>, "reason": "<one sentence>"}`;
+
+  try {
+    const model = getModel(GEMINI_MODELS.FLASH);
+    const result = await model.generateContent([
+      prompt,
+      {
+        inlineData: {
+          data: imageBase64,
+          mimeType: 'image/jpeg',
+        },
+      },
+    ]);
+
+    const responseText = result.response.text();
+    const cleanJson = responseText
+      .replace(/```json\n?/g, '')
+      .replace(/```\n?/g, '')
+      .trim();
+
+    const parsed = JSON.parse(cleanJson) as VerifyMissionResult;
+
+    // Enforce 80% confidence threshold
+    if (parsed.confidence < 80) {
+      parsed.passed = false;
+    }
+
+    console.log(`✅ verifyMissionPhoto: passed=${parsed.passed}, confidence=${parsed.confidence}%`);
+
+    return {
+      passed: Boolean(parsed.passed),
+      confidence: Number(parsed.confidence),
+      reason: String(parsed.reason),
+    };
+  } catch (error) {
+    console.error('❌ verifyMissionPhoto error:', error);
+    throw error;
+  }
 };
 
-// ============================================
-// TERRITORY OF CARE - MISSION GENERATOR
-// ============================================
+// ─────────────────────────────────────────────
+// TERRITORY OF CARE — MISSION GENERATOR
+// ─────────────────────────────────────────────
 
 /**
  * Mission type for Territory of Care game
@@ -105,7 +173,7 @@ export interface TileMission {
 }
 
 /**
- * System prompt for mission generation
+ * System prompt for tile mission generation
  */
 const MISSION_SYSTEM_PROMPT = `You are an AI mission designer for a location-based educational game called "Territory of Care".
 
@@ -142,8 +210,6 @@ IMPORTANT:
 
 /**
  * Generate 15 unique missions for Territory of Care game tiles
- * @param modelName - Optional model to use
- * @returns Array of 15 TileMission objects
  */
 export const generateTileMissions = async (
   modelName?: string
@@ -173,31 +239,26 @@ Example format:
 Return ONLY the JSON array, no other text or markdown.`;
 
   try {
-    const model = getModel(modelName);
-    
-    // Use generateContent with system instruction
-    const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+    // System instruction set at model level (Firebase AI Logic style)
+    const model = getGenerativeModel(ai, {
+      model: modelName || DEFAULT_MODEL,
       systemInstruction: MISSION_SYSTEM_PROMPT,
     });
 
+    const result = await model.generateContent(userPrompt);
     const responseText = result.response.text();
-    
-    // Clean up the response (remove markdown code blocks if present)
+
     let cleanJson = responseText
       .replace(/```json\n?/g, '')
       .replace(/```\n?/g, '')
       .trim();
 
-    // Parse and validate
     const missions: TileMission[] = JSON.parse(cleanJson);
 
-    // Validate we got 15 missions
     if (!Array.isArray(missions) || missions.length !== 15) {
       throw new Error(`Expected 15 missions, got ${missions?.length || 0}`);
     }
 
-    // Validate each mission has required fields
     missions.forEach((mission, index) => {
       if (!mission.title || !mission.instruction || !mission.sdg_type || !mission.target_object || !mission.lesson) {
         throw new Error(`Mission ${index} is missing required fields`);
@@ -208,18 +269,17 @@ Return ONLY the JSON array, no other text or markdown.`;
     });
 
     console.log('✅ Generated 15 missions successfully!');
-    console.log(JSON.stringify(missions, null, 2));
-
     return missions;
   } catch (error) {
-    console.error('❌ AI generateTileMissions error:', error);
+    console.error('❌ generateTileMissions error:', error);
     throw error;
   }
 };
 
-/**
- * Territory-themed photo mission (one random prompt for a given territory)
- */
+// ─────────────────────────────────────────────
+// TERRITORY PHOTO MISSIONS
+// ─────────────────────────────────────────────
+
 export interface GeneratedPhotoMission {
   title: string;
   instruction: string;
@@ -236,8 +296,7 @@ const TERRITORY_THEMES: Record<string, string> = {
 };
 
 /**
- * Generate ONE random photo mission for a territory. Themes are specific to the territory
- * (e.g. Greenwood = open burning in woods, forest waste; Aqua Bay = water; etc.).
+ * Generate ONE random photo mission for a territory via Vertex AI.
  */
 export const generatePhotoMissionForTerritory = async (
   territoryName: string,
@@ -283,25 +342,21 @@ Return ONLY the JSON object, no other text or markdown.`;
       lesson: String(parsed.lesson),
     };
   } catch (error) {
-    console.error('generatePhotoMissionForTerritory error:', error);
+    console.error('❌ generatePhotoMissionForTerritory error:', error);
     throw error;
   }
 };
 
 /**
- * Test function - Generate and log missions
+ * Test function — Generate and log missions
  */
 export const testGenerateMissions = async (): Promise<void> => {
-  console.log('🎮 Starting mission generation for Territory of Care...');
-  console.log('⏳ Please wait...\n');
-  
+  console.log('🎮 Starting mission generation for Territory of Care (Vertex AI)...');
   try {
     const missions = await generateTileMissions();
-    
     console.log('\n========================================');
     console.log('🎯 GENERATED MISSIONS FOR 15 TILES');
     console.log('========================================\n');
-    
     missions.forEach((mission, index) => {
       console.log(`📍 Tile ${index}:`);
       console.log(`   Title: ${mission.title}`);
@@ -311,11 +366,8 @@ export const testGenerateMissions = async (): Promise<void> => {
       console.log(`   Lesson: ${mission.lesson}`);
       console.log('');
     });
-
-    // Also log the raw JSON for Firebase
-    console.log('\n📋 RAW JSON FOR FIREBASE:');
+    console.log('\n📋 RAW JSON:');
     console.log(JSON.stringify(missions, null, 2));
-    
   } catch (error) {
     console.error('Failed to generate missions:', error);
   }
