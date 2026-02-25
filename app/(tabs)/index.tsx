@@ -24,7 +24,8 @@ import { useAuth } from "../../src/modules/auth";
 import { ScreenBackground } from "../../src/shared/ScreenBackground";
 import type { UserData } from "../../src/shared/types";
 import { loadOrCreateGame } from "../../src/modules/game/gameService";
-import { LEVEL_TITLES, getLevelProgress, getXPForNextLevel, GameState } from "../../src/modules/game/types";
+import { LEVEL_TITLES, getLevelProgress, getXPForNextLevel, GameState, ACHIEVEMENTS } from "../../src/modules/game/types";
+import { getIncomingRequests } from "../../src/modules/game/friendService";
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -32,6 +33,7 @@ export default function HomeScreen() {
   const [userData, setUserData] = useState<UserData | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingRequests, setPendingRequests] = useState(0);
 
   useEffect(() => {
     const fetchUserData = async () => {
@@ -45,6 +47,8 @@ export default function HomeScreen() {
           // Also load game state for XP/level
           const game = await loadOrCreateGame(user.uid);
           setGameState(game);
+          const reqs = await getIncomingRequests(user.uid);
+          setPendingRequests(reqs.length);
         } catch (error: unknown) {
           console.error("Error fetching user data:", error);
           Alert.alert("Connection Error", "Couldn't load your data. Try again later.");
@@ -176,13 +180,41 @@ export default function HomeScreen() {
             <TouchableOpacity
               className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
               style={{ width: cardWidth }}
-              onPress={() => Alert.alert("Coming Soon", "Social features coming soon!")}
+              onPress={() => router.push(ROUTES.ROOM)}
             >
               <View className="w-12 h-12 rounded-[14px] bg-violet-400/20 items-center justify-center mb-3.5">
                 <Text className="text-2xl">👥</Text>
               </View>
-              <Text className="text-base font-bold text-white mb-0.5">Social</Text>
-              <Text className="text-xs text-muted font-medium">3 friends</Text>
+              <Text className="text-base font-bold text-white mb-0.5">Play with Friends</Text>
+              <Text className="text-xs text-muted font-medium">Create or join room</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push(ROUTES.ACHIEVEMENTS)}
+            >
+              <View className="w-12 h-12 rounded-[14px] bg-amber-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🏅</Text>
+              </View>
+              <Text className="text-base font-bold text-white mb-0.5">Achievements</Text>
+              <Text className="text-xs text-muted font-medium">
+                {gameState?.achievements ? Object.keys(gameState.achievements).length : 0}/{ACHIEVEMENTS.length} unlocked
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
+              style={{ width: cardWidth }}
+              onPress={() => router.push(ROUTES.FRIENDS)}
+            >
+              <View className="w-12 h-12 rounded-[14px] bg-emerald-400/20 items-center justify-center mb-3.5">
+                <Text className="text-2xl">🤝</Text>
+              </View>
+              <Text className="text-base font-bold text-white mb-0.5">Friends</Text>
+              <Text className="text-xs text-muted font-medium">
+                {pendingRequests > 0 ? `${pendingRequests} pending request${pendingRequests > 1 ? 's' : ''}` : 'Manage friends'}
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -200,43 +232,67 @@ export default function HomeScreen() {
           </TouchableOpacity>
 
           {/* Achievements */}
-          <Text className="text-xl font-extrabold text-white mb-4 tracking-tight">
-            Recent Achievements
-          </Text>
+          <TouchableOpacity
+            className="flex-row justify-between items-center mb-4"
+            onPress={() => router.push(ROUTES.ACHIEVEMENTS)}
+          >
+            <Text className="text-xl font-extrabold text-white tracking-tight">
+              Achievements
+            </Text>
+            <Text className="text-muted text-sm font-semibold">
+              {gameState?.achievements ? Object.keys(gameState.achievements).length : 0}/{ACHIEVEMENTS.length} · View all →
+            </Text>
+          </TouchableOpacity>
           <View className="gap-2.5">
-            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
-              <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center">
-                <Text className="text-[22px]">💧</Text>
-              </View>
-              <View className="flex-1">
-                <Text className="text-[15px] font-bold text-white">
-                  Water Saver
-                </Text>
-                <Text className="text-xs text-muted mt-0.5">
-                  Unlocked yesterday
-                </Text>
-              </View>
-              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
-                <Text className="text-[13px] font-bold text-accent">+50 XP</Text>
-              </View>
-            </View>
-
-            <View className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]">
-              <View className="w-11 h-11 rounded-xl bg-accent/15 items-center justify-center">
-                <Text className="text-[22px]">♻️</Text>
-              </View>
-              <View className="flex-1">
-                <Text className="text-[15px] font-bold text-white">
-                  Recycle King
-                </Text>
-                <Text className="text-xs text-muted mt-0.5">
-                  Unlocked 3 days ago
-                </Text>
-              </View>
-              <View className="bg-accent/10 px-2.5 py-1 rounded-full">
-                <Text className="text-[13px] font-bold text-accent">+100 XP</Text>
-              </View>
-            </View>
+            {(() => {
+              const unlocked = gameState?.achievements ?? {};
+              const recent = ACHIEVEMENTS
+                .filter(a => unlocked[a.id])
+                .sort((a, b) => (unlocked[b.id] || 0) - (unlocked[a.id] || 0))
+                .slice(0, 3);
+              const nextUp = ACHIEVEMENTS.find(a => !unlocked[a.id]);
+              if (recent.length === 0 && nextUp) {
+                return (
+                  <TouchableOpacity
+                    className="bg-white/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-white/[0.06]"
+                    onPress={() => router.push(ROUTES.ACHIEVEMENTS)}
+                  >
+                    <View className="w-11 h-11 rounded-xl bg-white/[0.06] items-center justify-center">
+                      <Text className="text-[22px]">🔒</Text>
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[15px] font-bold text-white/40">
+                        {nextUp.name}
+                      </Text>
+                      <Text className="text-xs text-muted mt-0.5">
+                        {nextUp.description}
+                      </Text>
+                    </View>
+                    <View className="bg-white/[0.06] px-2.5 py-1 rounded-full">
+                      <Text className="text-[13px] font-bold text-muted">💎 +{nextUp.diamondReward}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              }
+              return recent.map(a => (
+                <View key={a.id} className="bg-amber-400/[0.06] rounded-2xl p-4 flex-row items-center gap-3.5 border border-amber-400/[0.12]">
+                  <View className="w-11 h-11 rounded-xl bg-amber-400/15 items-center justify-center">
+                    <Text className="text-[22px]">{a.icon}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[15px] font-bold text-white">
+                      {a.name}
+                    </Text>
+                    <Text className="text-xs text-muted mt-0.5">
+                      {a.description}
+                    </Text>
+                  </View>
+                  <View className="bg-amber-400/10 px-2.5 py-1 rounded-full">
+                    <Text className="text-[13px] font-bold text-amber-400">💎 +{a.diamondReward}</Text>
+                  </View>
+                </View>
+              ));
+            })()}
           </View>
         </View>
       </ScrollView>

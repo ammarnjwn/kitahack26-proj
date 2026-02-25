@@ -9,8 +9,10 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../../modules/auth';
-import { loadOrCreateGame, resetGame } from '../gameService';
+import { loadOrCreateGame, resetGame, subscribeToWorldState, subscribeToRoomGame, subscribeToRoom, quitRoom, recordRoomGameResult } from '../gameService';
 import { GameState, Territory, TERRITORY_DEFS, LEVEL_TITLES, getLevelProgress, getXPForNextLevel, PLAYER_COLORS } from '../types';
+import type { WorldState, RoomGame } from '../types';
+import { useRoomOptional } from '../context/RoomContext';
 import { ScreenBackground } from '../../../shared/ScreenBackground';
 import MissionChallengeModal from './MissionChallengeModal';
 
@@ -94,24 +96,24 @@ function clampGreenwoodEntry(entry: { top: string; left: string; node: number })
 
 // Aqua Bay: 15 nodes on the right-side territory (blue border area)
 const AQUA_BAY_NODE_POSITIONS: { top: string; left: string; node: number }[] = [
-    { top: '16%', left: '58%', node: 1 },
-    { top: '12%', left: '62%', node: 2 },
-    { top: '20%', left: '65%', node: 3 },
-    { top: '14%', left: '72%', node: 4 },
-    { top: '24%', left: '68%', node: 5 },
-    { top: '10%', left: '75%', node: 6 },
-    { top: '28%', left: '60%', node: 7 },
-    { top: '18%', left: '78%', node: 8 },
-    { top: '22%', left: '74%', node: 9 },
-    { top: '26%', left: '70%', node: 10 },
-    { top: '30%', left: '64%', node: 11 },
-    { top: '8%', left: '68%', node: 12 },
-    { top: '32%', left: '72%', node: 13 },
-    { top: '14%', left: '82%', node: 14 },
-    { top: '24%', left: '80%', node: 15 },
+    { top: '20%', left: '52%', node: 1 },
+    { top: '15%', left: '48%', node: 2 },
+    { top: '26%', left: '59%', node: 3 },
+    { top: '20%', left: '62%', node: 4 },
+    { top: '30%', left: '62%', node: 5 },
+    { top: '16%', left: '69%', node: 6 },
+    { top: '25%', left: '54%', node: 7 },
+    { top: '24%', left: '72%', node: 8 },
+    { top: '32%', left: '68%', node: 9 },
+    { top: '40%', left: '73%', node: 10 },
+    { top: '36%', left: '62%', node: 11 },
+    { top: '16%', left: '58%', node: 12 },
+    { top: '38%', left: '68%', node: 13 },
+    { top: '20%', left: '76%', node: 14 },
+    { top: '30%', left: '74%', node: 15 },
 ];
 
-const AQUA_BAY_BOUNDS = { leftMin: 55, leftMax: 90, topMin: 2, topMax: 38 };
+const AQUA_BAY_BOUNDS = { leftMin:45, leftMax: 80, topMin: 10, topMax: 45 };
 
 function clampAquaBayPosition(pos: { top: string; left: string }): { top: string; left: string } {
     const pct = (s: string) => Math.min(100, Math.max(0, parseFloat(s) || 0));
@@ -124,7 +126,105 @@ function clampAquaBayEntry(entry: { top: string; left: string; node: number }) {
     return { ...clampAquaBayPosition(entry), node: entry.node };
 }
 
-const AQUA_BAY_BORDER_COLOR = '#3B82F6';
+const SOLAR_PEAK_BORDER_COLOR = '#F59E0B';
+const URBAN_CORE_BORDER_COLOR = '#EAB308';
+
+// Solar Peak: 15 nodes spread over the center-south territory (energy / orange)
+const SOLAR_PEAK_NODE_POSITIONS: { top: string; left: string; node: number }[] = [
+    { top: '33%', left: '40%', node: 1 },
+    { top: '33%', left: '46%', node: 2 },
+    { top: '35%', left: '55%', node: 3 },
+    { top: '40%', left: '40%', node: 4 },
+    { top: '38%', left: '50%', node: 5 },
+    { top: '44%', left: '34%', node: 6 },
+    { top: '38%', left: '45%', node: 7 },
+    { top: '44%', left: '55%', node: 8 },
+    { top: '48%', left: '38%', node: 9 },
+    { top: '55%', left: '49%', node: 10 },
+    { top: '54%', left: '36%', node: 11 },
+    { top: '55%', left: '44%', node: 12 },
+    { top: '52%', left: '53%', node: 13 },
+    { top: '38%', left: '36%', node: 14 },
+    { top: '48%', left: '56%', node: 15 },
+];
+
+const SOLAR_PEAK_BOUNDS = { leftMin: 28, leftMax: 62, topMin: 32, topMax: 62 };
+
+function clampSolarPeakPosition(pos: { top: string; left: string }): { top: string; left: string } {
+    const pct = (s: string) => Math.min(100, Math.max(0, parseFloat(s) || 0));
+    const left = Math.min(SOLAR_PEAK_BOUNDS.leftMax, Math.max(SOLAR_PEAK_BOUNDS.leftMin, pct(pos.left)));
+    const top = Math.min(SOLAR_PEAK_BOUNDS.topMax, Math.max(SOLAR_PEAK_BOUNDS.topMin, pct(pos.top)));
+    return { top: `${top}%`, left: `${left}%` };
+}
+
+function clampSolarPeakEntry(entry: { top: string; left: string; node: number }) {
+    return { ...clampSolarPeakPosition(entry), node: entry.node };
+}
+
+// Urban Core: 15 nodes spread over the bottom-left territory (cities / yellow)
+const URBAN_CORE_NODE_POSITIONS: { top: string; left: string; node: number }[] = [
+    { top: '48%', left: '13%', node: 1 },
+    { top: '50%', left: '23%', node: 2 },
+    { top: '50%', left: '17%', node: 3 },
+    { top: '54%', left: '27%', node: 4 },
+    { top: '56%', left: '20%', node: 5 },
+    { top: '58%', left: '29%', node: 6 },
+    { top: '61%', left: '18%', node: 7 },
+    { top: '66%', left: '17%', node: 8 },
+    { top: '63%', left: '22%', node: 9 },
+    { top: '64%', left: '37%', node: 10 },
+    { top: '69%', left: '20%', node: 11 },
+    { top: '71%', left: '38%', node: 12 },
+    { top: '66%', left: '33%', node: 13 },
+    { top: '75%', left: '42%', node: 14 },
+    { top: '74%', left: '33%', node: 15 },
+];
+
+const URBAN_CORE_BOUNDS = { leftMin: 8, leftMax: 44, topMin: 50, topMax: 80 };
+
+function clampUrbanCorePosition(pos: { top: string; left: string }): { top: string; left: string } {
+    const pct = (s: string) => Math.min(100, Math.max(0, parseFloat(s) || 0));
+    const left = Math.min(URBAN_CORE_BOUNDS.leftMax, Math.max(URBAN_CORE_BOUNDS.leftMin, pct(pos.left)));
+    const top = Math.min(URBAN_CORE_BOUNDS.topMax, Math.max(URBAN_CORE_BOUNDS.topMin, pct(pos.top)));
+    return { top: `${top}%`, left: `${left}%` };
+}
+
+function clampUrbanCoreEntry(entry: { top: string; left: string; node: number }) {
+    return { ...clampUrbanCorePosition(entry), node: entry.node };
+}
+
+// Wild Haven: 15 nodes spread over the bottom-right territory (nature / pink)
+const WILD_HAVEN_NODE_POSITIONS: { top: string; left: string; node: number }[] = [
+    { top: '55%', left: '63%', node: 1 },
+    { top: '50%', left: '66%', node: 2 },
+    { top: '53%', left: '72%', node: 3 },
+    { top: '60%', left: '54%', node: 4 },
+    { top: '58%', left: '70%', node: 5 },
+    { top: '65%', left: '50%', node: 6 },
+    { top: '65%', left: '62%', node: 7 },
+    { top: '65%', left: '74%', node: 8 },
+    { top: '70%', left: '52%', node: 9 },
+    { top: '70%', left: '58%', node: 10 },
+    { top: '75%', left: '50%', node: 11 },
+    { top: '75%', left: '58%', node: 12 },
+    { top: '75%', left: '72%', node: 13 },
+    { top: '58%', left: '60%', node: 14 },
+    { top: '72%', left: '76%', node: 15 },
+];
+
+const WILD_HAVEN_BOUNDS = { leftMin: 46, leftMax: 92, topMin: 50, topMax: 82 };
+const WILD_HAVEN_BORDER_COLOR = '#EC4899';
+
+function clampWildHavenPosition(pos: { top: string; left: string }): { top: string; left: string } {
+    const pct = (s: string) => Math.min(100, Math.max(0, parseFloat(s) || 0));
+    const left = Math.min(WILD_HAVEN_BOUNDS.leftMax, Math.max(WILD_HAVEN_BOUNDS.leftMin, pct(pos.left)));
+    const top = Math.min(WILD_HAVEN_BOUNDS.topMax, Math.max(WILD_HAVEN_BOUNDS.topMin, pct(pos.top)));
+    return { top: `${top}%`, left: `${left}%` };
+}
+
+function clampWildHavenEntry(entry: { top: string; left: string; node: number }) {
+    return { ...clampWildHavenPosition(entry), node: entry.node };
+}
 
 export default function TerritoryMapScreen() {
     const { width: SW } = useWindowDimensions();
@@ -147,7 +247,14 @@ export default function TerritoryMapScreen() {
     }, [isNarrow, MAP_W, mapContentSize]);
 
     const { user } = useAuth();
+    const roomCtx = useRoomOptional();
+    const roomCode = roomCtx?.roomCode ?? null;
+    const room = roomCtx?.room ?? null;
+    const isRoomMode = !!roomCode;
+
     const [game, setGame] = useState<GameState | null>(null);
+    const [worldState, setWorldState] = useState<WorldState | null>(null);
+    const [roomGame, setRoomGame] = useState<RoomGame | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedTerritoryIndex, setSelectedTerritoryIndex] = useState<number | null>(null);
     const [selectedMissionIndex, setSelectedMissionIndex] = useState<number | null>(null);
@@ -162,7 +269,103 @@ export default function TerritoryMapScreen() {
 
     useFocusEffect(useCallback(() => { loadGame(); }, [user?.uid]));
 
+    // Room mode: subscribe to room game state; Normal: subscribe to global world
+    useEffect(() => {
+        if (roomCode) {
+            const unsub = subscribeToRoomGame(roomCode, setRoomGame);
+            return () => unsub();
+        } else {
+            setRoomGame(null);
+            const unsub = subscribeToWorldState(setWorldState);
+            return () => unsub();
+        }
+    }, [roomCode]);
+
+    // Room mode: watch for room ending (< 2 players or status = ended) + read timer
+    const [roomData, setRoomData] = useState<import('../types').GameRoom | null>(null);
+    const [timeLeft, setTimeLeft] = useState<number | null>(null);
+    const timerEndedRef = useRef(false);
+
+    // Winner modal state
+    type WinnerEntry = { uid: string; displayName: string; color: string; avatarUrl?: string; tiles: number; score: number };
+    const [showWinnerModal, setShowWinnerModal] = useState(false);
+    const [winnerRankings, setWinnerRankings] = useState<WinnerEntry[]>([]);
+
+    const computeRankings = (): WinnerEntry[] => {
+        const players = roomData?.players || room?.players || [];
+        const claims = (isRoomMode ? roomGame : worldState)?.missionClaims || {};
+        return players.map(p => {
+            const tiles = Object.values(claims).filter(uid => uid === p.uid).length;
+            return { uid: p.uid, displayName: p.displayName, color: p.color, avatarUrl: p.avatarUrl, tiles, score: tiles * 100 };
+        }).sort((a, b) => b.score - a.score);
+    };
+
+    const triggerGameOver = (reason: 'timeout' | 'ended') => {
+        if (timerEndedRef.current) return;
+        timerEndedRef.current = true;
+        const rankings = computeRankings();
+        setWinnerRankings(rankings);
+        setShowWinnerModal(true);
+        if (reason === 'timeout') {
+            quitRoom(roomCode!, user!.uid).catch(() => {});
+        }
+        // Track room game result for achievements
+        if (user?.uid) {
+            const won = rankings.length > 0 && rankings[0].uid === user.uid && rankings[0].score > 0;
+            recordRoomGameResult(user.uid, won).catch(() => {});
+        }
+    };
+
+    const dismissWinnerModal = () => {
+        setShowWinnerModal(false);
+        roomCtx?.leaveRoom();
+        router.replace('/(tabs)');
+    };
+
+    // Auto-dismiss winner modal after 6 seconds
+    useEffect(() => {
+        if (!showWinnerModal) return;
+        const t = setTimeout(dismissWinnerModal, 6000);
+        return () => clearTimeout(t);
+    }, [showWinnerModal]);
+
+    useEffect(() => {
+        if (!roomCode) { setRoomData(null); return; }
+        const unsub = subscribeToRoom(roomCode, (r) => {
+            setRoomData(r);
+            if (r.status === 'ended' || (r.status === 'playing' && r.players.length < 2)) {
+                triggerGameOver('ended');
+            }
+        });
+        return () => unsub();
+    }, [roomCode]);
+
+    // Countdown timer
+    useEffect(() => {
+        if (!isRoomMode || !roomData?.startedAt || !roomData?.timerMinutes) {
+            setTimeLeft(null);
+            return;
+        }
+        const endTime = roomData.startedAt + roomData.timerMinutes * 60 * 1000;
+        const tick = () => {
+            const remaining = Math.max(0, endTime - Date.now());
+            setTimeLeft(remaining);
+            if (remaining <= 0) {
+                triggerGameOver('timeout');
+            }
+        };
+        tick();
+        const id = setInterval(tick, 1000);
+        return () => clearInterval(id);
+    }, [isRoomMode, roomData?.startedAt, roomData?.timerMinutes]);
+
     const handleTerritoryTap = (territory: Territory, index: number) => {
+        if (isTerritoryClaimedByOther(index)) {
+            const uid = getClaimedByUid(index);
+            const name = getPlayerName(uid ?? '');
+            Alert.alert('Already claimed', `${name} has conquered this territory. You can't take it back.`);
+            return;
+        }
         if (territory.status === 'claimed') {
             Alert.alert('✅ Already Claimed!', `You've conquered ${territory.name}!`);
             return;
@@ -172,15 +375,40 @@ export default function TerritoryMapScreen() {
     };
 
     const handleNodeTap = (territoryIdx: number, missionIdx: number) => {
+    const isRoomMode = !!roomCode;
+        if (isTerritoryClaimedByOther(territoryIdx)) {
+            const uid = getClaimedByUid(territoryIdx);
+            const name = getPlayerName(uid ?? '');
+            Alert.alert('Territory claimed', `${name} has conquered this territory. Missions are locked.`);
+            return;
+        }
+        if (isMissionClaimedByOther(territoryIdx, missionIdx)) {
+            const uid = getMissionClaimedByUid(territoryIdx, missionIdx);
+            const name = getPlayerName(uid ?? '');
+            Alert.alert('Tile claimed', `${name} has already completed this tile. You can't redo it.`);
+            return;
+        }
         const t = game!.territories[territoryIdx];
         const m = t.missions[missionIdx];
         if (m.completed) { Alert.alert('✅ Done!', `You completed this level.`); return; }
-        // All levels available from the start — no "complete previous first" lock
         setSelectedTerritoryIndex(territoryIdx);
         setSelectedMissionIndex(missionIdx);
     };
 
     const handleBack = () => {
+        if (isRoomMode) {
+            Alert.alert('Quit Room?', 'You will leave this room game. If fewer than 2 players remain, the game ends for everyone.', [
+                { text: 'Stay', style: 'cancel' },
+                {
+                    text: 'Quit', style: 'destructive', onPress: async () => {
+                        try { await quitRoom(roomCode!, user!.uid); } catch {}
+                        roomCtx?.leaveRoom();
+                        router.replace('/(tabs)');
+                    }
+                },
+            ]);
+            return;
+        }
         if (router.canGoBack()) router.back();
         else router.replace('/(tabs)');
     };
@@ -216,11 +444,52 @@ export default function TerritoryMapScreen() {
     const totalMissions = game.territories.reduce((s, t) => s + t.missions.length, 0);
     const allClaimed = game.territories.every(t => t.status === 'claimed');
 
+    /** In room mode: use room's player color. Global: from world state. */
+    const myColor = isRoomMode
+        ? (room?.players.find(p => p.uid === user?.uid)?.color ?? PLAYER_COLORS[0])
+        : (worldState?.playerColors?.[user?.uid ?? ''] ?? PLAYER_COLORS[0]);
+
+    /** Resolve who claimed a territory / mission — reads from room or world depending on mode */
+    const claimSource = isRoomMode ? roomGame : worldState;
+    const getClaimedByUid = (territoryIndex: number) => claimSource?.territoryClaims?.[String(territoryIndex)];
+    const isTerritoryClaimedByOther = (i: number) => {
+        const u = getClaimedByUid(i);
+        return !!u && u !== user?.uid;
+    };
+    const getPlayerColor = (uid: string) => {
+        if (isRoomMode) return room?.players.find(p => p.uid === uid)?.color ?? null;
+        return worldState?.playerColors?.[uid] ?? null;
+    };
+    const getPlayerName = (uid: string) => {
+        if (isRoomMode) return room?.players.find(p => p.uid === uid)?.displayName ?? 'Another player';
+        return worldState?.playerNames?.[uid] ?? 'Another player';
+    };
+    const getPlayerAvatar = (uid: string): string | undefined => {
+        if (isRoomMode) return room?.players.find(p => p.uid === uid)?.avatarUrl;
+        return undefined;
+    };
+    const getTerritoryClaimColor = (i: number) => {
+        const u = getClaimedByUid(i);
+        if (!u) return null;
+        return getPlayerColor(u);
+    };
+
+    const getMissionClaimedByUid = (tIdx: number, mIdx: number) => claimSource?.missionClaims?.[`${tIdx}_${mIdx}`];
+    const isMissionClaimedByOther = (tIdx: number, mIdx: number) => {
+        const u = getMissionClaimedByUid(tIdx, mIdx);
+        return !!u && u !== user?.uid;
+    };
+    const getMissionClaimColor = (tIdx: number, mIdx: number) => {
+        const u = getMissionClaimedByUid(tIdx, mIdx);
+        if (!u) return null;
+        return getPlayerColor(u);
+    };
+
     const playerLevel = game.level || 1;
-    /** Your colour — conquered tiles and claimed territory show in this colour */
-    const myColor = PLAYER_COLORS[0];
 
     const getFill = (t: Territory, idx: number) => {
+        const claimColor = getTerritoryClaimColor(idx);
+        if (claimColor) return { bg: claimColor + '30', border: claimColor, shadow: claimColor };
         const bg = TERRITORY_COLORS[idx] ?? TERRITORY_COLORS[0];
         if (t.status === 'claimed') return { bg: myColor + '30', border: myColor, shadow: myColor };
         if (t.status === 'in_progress') return { bg: bg + '12', border: bg + '60', shadow: 'transparent' };
@@ -236,85 +505,139 @@ export default function TerritoryMapScreen() {
                         <TouchableOpacity style={styles.headerBtn} onPress={handleBack}>
                             <Text style={styles.backArrow}>‹</Text>
                         </TouchableOpacity>
-                        <Text style={styles.headerTitle}>🗺️ Territory Map</Text>
-                        <TouchableOpacity style={styles.headerBtn} onPress={handleReset}>
-                            <Text style={styles.resetIcon}>↻</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Score Bar — 2x2 grid on narrow (phone) to match web spacing, single row on wide */}
-                    <View style={[styles.scoreBar, isNarrow && styles.scoreBarNarrow]}>
-                        {isNarrow ? (
-                            <>
-                                <View style={styles.scoreRowNarrow}>
-                                    <View style={styles.scoreItem}>
-                                        <Text style={styles.scoreEmoji}>⭐</Text>
-                                        <Text style={styles.scoreValue}>{game.totalScore}</Text>
-                                        <Text style={styles.scoreLabel}>Points</Text>
-                                    </View>
-                                    <View style={styles.scoreItem}>
-                                        <Text style={styles.scoreEmoji}>🏴</Text>
-                                        <Text style={styles.scoreValue}>{game.territoriesClaimed}/5</Text>
-                                        <Text style={styles.scoreLabel}>Territories</Text>
-                                    </View>
-                                </View>
-                                <View style={styles.scoreRowNarrow}>
-                                    <View style={styles.scoreItem}>
-                                        <Text style={styles.scoreEmoji}>✅</Text>
-                                        <Text style={styles.scoreValue}>{completedMissions}/{totalMissions}</Text>
-                                        <Text style={styles.scoreLabel}>Missions</Text>
-                                    </View>
-                                    <View style={styles.scoreItem}>
-                                        <Text style={styles.scoreEmoji}>💎</Text>
-                                        <Text style={styles.scoreValue}>{game.diamonds || 0}</Text>
-                                        <Text style={styles.scoreLabel}>Diamonds</Text>
-                                    </View>
-                                </View>
-                            </>
+                        <View style={{ alignItems: 'center', flex: 1 }}>
+                            <Text style={styles.headerTitle}>
+                                {isRoomMode ? `🏠 Room ${roomCode}` : '🗺️ Territory Map'}
+                            </Text>
+                            {isRoomMode && timeLeft != null && (
+                                <Text style={{
+                                    color: timeLeft < 60000 ? '#ef4444' : timeLeft < 120000 ? '#f59e0b' : '#10b981',
+                                    fontSize: 14, fontWeight: '800', marginTop: 2,
+                                }}>
+                                    ⏱ {Math.floor(timeLeft / 60000)}:{String(Math.floor((timeLeft % 60000) / 1000)).padStart(2, '0')}
+                                </Text>
+                            )}
+                        </View>
+                        {isRoomMode ? (
+                            <TouchableOpacity style={[styles.headerBtn, { backgroundColor: 'rgba(239,68,68,0.15)', borderColor: 'rgba(239,68,68,0.3)' }]} onPress={handleBack}>
+                                <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '800' }}>Quit</Text>
+                            </TouchableOpacity>
                         ) : (
-                            <>
-                                <View style={styles.scoreItem}>
-                                    <Text style={styles.scoreEmoji}>⭐</Text>
-                                    <Text style={styles.scoreValue}>{game.totalScore}</Text>
-                                    <Text style={styles.scoreLabel}>Points</Text>
-                                </View>
-                                <View style={styles.scoreDivider} />
-                                <View style={styles.scoreItem}>
-                                    <Text style={styles.scoreEmoji}>🏴</Text>
-                                    <Text style={styles.scoreValue}>{game.territoriesClaimed}/5</Text>
-                                    <Text style={styles.scoreLabel}>Territories</Text>
-                                </View>
-                                <View style={styles.scoreDivider} />
-                                <View style={styles.scoreItem}>
-                                    <Text style={styles.scoreEmoji}>✅</Text>
-                                    <Text style={styles.scoreValue}>{completedMissions}/{totalMissions}</Text>
-                                    <Text style={styles.scoreLabel}>Missions</Text>
-                                </View>
-                                <View style={styles.scoreDivider} />
-                                <View style={styles.scoreItem}>
-                                    <Text style={styles.scoreEmoji}>💎</Text>
-                                    <Text style={styles.scoreValue}>{game.diamonds || 0}</Text>
-                                    <Text style={styles.scoreLabel}>Diamonds</Text>
-                                </View>
-                            </>
+                            <TouchableOpacity style={styles.headerBtn} onPress={handleReset}>
+                                <Text style={styles.resetIcon}>↻</Text>
+                            </TouchableOpacity>
                         )}
                     </View>
 
-                    {/* XP / Level Bar */}
-                    <View style={styles.xpBar}>
-                        <View style={styles.xpHeader}>
-                            <View style={styles.levelBadge}>
-                                <Text style={styles.levelBadgeText}>Lv.{playerLevel}</Text>
+                    {isRoomMode && room ? (() => {
+                        const claims = claimSource?.missionClaims || {};
+                        const playerScores = room.players.map(p => {
+                            const tiles = Object.values(claims).filter(uid => uid === p.uid).length;
+                            return { ...p, tiles, score: tiles * 100 };
+                        }).sort((a, b) => b.score - a.score);
+                        return (
+                            <View style={styles.roomPlayersBar}>
+                                {playerScores.map((p, idx) => {
+                                    const isMe = p.uid === user?.uid;
+                                    return (
+                                        <View key={p.uid} style={[styles.roomPlayerCard, isMe && { borderColor: p.color + '60', backgroundColor: p.color + '12' }]}>
+                                            {p.avatarUrl ? (
+                                                <Image source={{ uri: p.avatarUrl }} style={[styles.roomPlayerAvatar, { borderColor: p.color }]} />
+                                            ) : (
+                                                <View style={[styles.roomPlayerAvatarFallback, { backgroundColor: p.color + '30', borderColor: p.color }]}>
+                                                    <Text style={styles.roomPlayerInitial}>{p.displayName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                                                </View>
+                                            )}
+                                            <Text style={[styles.roomPlayerName, { color: isMe ? p.color : '#fff' }]} numberOfLines={1}>
+                                                {p.displayName?.split(' ')[0] || 'Player'}
+                                            </Text>
+                                            <Text style={[styles.roomPlayerScore, { color: p.color }]}>{p.score}</Text>
+                                            <Text style={styles.roomPlayerTiles}>{p.tiles} tiles</Text>
+                                            {idx === 0 && playerScores.length > 1 && p.score > 0 && (
+                                                <Text style={styles.roomPlayerLeader}>👑</Text>
+                                            )}
+                                        </View>
+                                    );
+                                })}
                             </View>
-                            <Text style={styles.xpLevelTitle}>{LEVEL_TITLES[playerLevel] || 'Explorer'}</Text>
-                            <Text style={styles.xpText}>{game.xp || 0} / {getXPForNextLevel(playerLevel)} XP</Text>
-                        </View>
-                        <View style={styles.xpTrack}>
-                            <View style={[styles.xpFill, {
-                                width: `${getLevelProgress(game.xp || 0, playerLevel) * 100}%` as `${number}%`,
-                            }]} />
-                        </View>
-                    </View>
+                        );
+                    })() : (
+                        <>
+                            {/* Score Bar — 2x2 grid on narrow (phone), single row on wide */}
+                            <View style={[styles.scoreBar, isNarrow && styles.scoreBarNarrow]}>
+                                {isNarrow ? (
+                                    <>
+                                        <View style={styles.scoreRowNarrow}>
+                                            <View style={styles.scoreItem}>
+                                                <Text style={styles.scoreEmoji}>⭐</Text>
+                                                <Text style={styles.scoreValue}>{game.totalScore}</Text>
+                                                <Text style={styles.scoreLabel}>Points</Text>
+                                            </View>
+                                            <View style={styles.scoreItem}>
+                                                <Text style={styles.scoreEmoji}>🏴</Text>
+                                                <Text style={styles.scoreValue}>{game.territoriesClaimed}/5</Text>
+                                                <Text style={styles.scoreLabel}>Territories</Text>
+                                            </View>
+                                        </View>
+                                        <View style={styles.scoreRowNarrow}>
+                                            <View style={styles.scoreItem}>
+                                                <Text style={styles.scoreEmoji}>✅</Text>
+                                                <Text style={styles.scoreValue}>{completedMissions}/{totalMissions}</Text>
+                                                <Text style={styles.scoreLabel}>Missions</Text>
+                                            </View>
+                                            <View style={styles.scoreItem}>
+                                                <Text style={styles.scoreEmoji}>💎</Text>
+                                                <Text style={styles.scoreValue}>{game.diamonds || 0}</Text>
+                                                <Text style={styles.scoreLabel}>Diamonds</Text>
+                                            </View>
+                                        </View>
+                                    </>
+                                ) : (
+                                    <>
+                                        <View style={styles.scoreItem}>
+                                            <Text style={styles.scoreEmoji}>⭐</Text>
+                                            <Text style={styles.scoreValue}>{game.totalScore}</Text>
+                                            <Text style={styles.scoreLabel}>Points</Text>
+                                        </View>
+                                        <View style={styles.scoreDivider} />
+                                        <View style={styles.scoreItem}>
+                                            <Text style={styles.scoreEmoji}>🏴</Text>
+                                            <Text style={styles.scoreValue}>{game.territoriesClaimed}/5</Text>
+                                            <Text style={styles.scoreLabel}>Territories</Text>
+                                        </View>
+                                        <View style={styles.scoreDivider} />
+                                        <View style={styles.scoreItem}>
+                                            <Text style={styles.scoreEmoji}>✅</Text>
+                                            <Text style={styles.scoreValue}>{completedMissions}/{totalMissions}</Text>
+                                            <Text style={styles.scoreLabel}>Missions</Text>
+                                        </View>
+                                        <View style={styles.scoreDivider} />
+                                        <View style={styles.scoreItem}>
+                                            <Text style={styles.scoreEmoji}>💎</Text>
+                                            <Text style={styles.scoreValue}>{game.diamonds || 0}</Text>
+                                            <Text style={styles.scoreLabel}>Diamonds</Text>
+                                        </View>
+                                    </>
+                                )}
+                            </View>
+
+                            {/* XP / Level Bar */}
+                            <View style={styles.xpBar}>
+                                <View style={styles.xpHeader}>
+                                    <View style={styles.levelBadge}>
+                                        <Text style={styles.levelBadgeText}>Lv.{playerLevel}</Text>
+                                    </View>
+                                    <Text style={styles.xpLevelTitle}>{LEVEL_TITLES[playerLevel] || 'Explorer'}</Text>
+                                    <Text style={styles.xpText}>{game.xp || 0} / {getXPForNextLevel(playerLevel)} XP</Text>
+                                </View>
+                                <View style={styles.xpTrack}>
+                                    <View style={[styles.xpFill, {
+                                        width: `${getLevelProgress(game.xp || 0, playerLevel) * 100}%` as `${number}%`,
+                                    }]} />
+                                </View>
+                            </View>
+                        </>
+                    )}
 
                     {/* Victory */}
                     {allClaimed && (
@@ -345,7 +668,7 @@ export default function TerritoryMapScreen() {
                                     <Image
                                         source={require('../../../../assets/images/territory_map.png')}
                                         style={StyleSheet.absoluteFill}
-                                        resizeMode="cover"
+                                        resizeMode="stretch"
                                     />
                                     {game.territories.map((t, i) => {
                                         const pin = SHAPES[i];
@@ -354,29 +677,32 @@ export default function TerritoryMapScreen() {
                                         const isProgress = t.status === 'in_progress';
                                         return (
                                             <View key={t.id} style={[styles.pinContainer, { top: pin.top as any, left: pin.left as any, right: pin.right as any }]}>
-                                                {isClaimed && (
+                                                {getClaimedByUid(i) === user?.uid && (
                                                     <View style={styles.turfBadge}>
                                                         <Text style={styles.turfBadgeText}>👑 YOUR TURF</Text>
                                                     </View>
                                                 )}
                                                 <TouchableOpacity activeOpacity={0.7} onPress={() => handleTerritoryTap(t, i)}>
                                                     <View style={[styles.pinCircle, {
-                                                        borderColor: isClaimed ? myColor : territoryColor,
-                                                        backgroundColor: isClaimed ? myColor : 'rgba(15,23,42,0.8)',
+                                                        borderColor: (getTerritoryClaimColor(i) ?? (isClaimed ? myColor : territoryColor)),
+                                                        backgroundColor: (getTerritoryClaimColor(i) ?? (isClaimed ? myColor : 'rgba(15,23,42,0.8)')),
                                                     }]}>
                                                         <Text style={styles.pinEmoji}>{t.emoji}</Text>
                                                         {isProgress && <View style={[styles.pulseCircle, { borderColor: territoryColor }]} />}
                                                     </View>
                                                 </TouchableOpacity>
-                                                {i > 1 && (
+                                                {i > 4 && (
                                                     <View style={styles.territoryTiles}>
                                                         {t.missions.map((m, mi) => {
-                                                            const done = m.completed;
+                                                            const otherTerritory = isTerritoryClaimedByOther(i);
+                                                            const otherMission = isMissionClaimedByOther(i, mi);
+                                                            const done = m.completed || otherTerritory || otherMission;
+                                                            const tileColor = (otherTerritory || otherMission) ? (getMissionClaimColor(i, mi) ?? getTerritoryClaimColor(i) ?? myColor) : myColor;
                                                             return (
                                                                 <TouchableOpacity key={mi} onPress={() => handleNodeTap(i, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={styles.nodeWrap}>
-                                                                    <View style={[styles.nodeCircle, styles.nodeInline, done && { backgroundColor: myColor, borderColor: myColor }, !done && { borderColor: NODE_ACTIVE_BORDER }]}>
-                                                                        <View style={[styles.nodeDepth, done && { backgroundColor: myColor, opacity: 0.6 }, !done && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                                        <View style={[styles.nodeInner, done && { backgroundColor: myColor }, !done && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                                    <View style={[styles.nodeCircle, styles.nodeInline, done && { backgroundColor: tileColor, borderColor: tileColor }, !done && { borderColor: NODE_ACTIVE_BORDER }]}>
+                                                                        <View style={[styles.nodeDepth, done && { backgroundColor: tileColor, opacity: 0.6 }, !done && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                                        <View style={[styles.nodeInner, done && { backgroundColor: tileColor }, !done && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                                             <Text style={styles.nodeIcon}>{done ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                                         </View>
                                                                     </View>
@@ -386,20 +712,29 @@ export default function TerritoryMapScreen() {
                                                     </View>
                                                 )}
                                                 <View style={styles.pinLabel}>
-                                                    <Text style={[styles.pinName, isClaimed && { color: myColor }]}>{t.name}</Text>
-                                                    {!isClaimed && <Text style={styles.competitiveHint}>Take this turf!</Text>}
+                                                    <Text style={[styles.pinName, (getClaimedByUid(i) === user?.uid) && { color: myColor }]}>{t.name}</Text>
+                                                    {!getClaimedByUid(i) && !isClaimed && <Text style={styles.competitiveHint}>Take this turf!</Text>}
+                                                    {getClaimedByUid(i) && getClaimedByUid(i) !== user?.uid && (
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                                            {getPlayerAvatar(getClaimedByUid(i)!) && (
+                                                                <Image source={{ uri: getPlayerAvatar(getClaimedByUid(i)!) }} style={{ width: 16, height: 16, borderRadius: 8 }} />
+                                                            )}
+                                                            <Text style={[styles.competitiveHint, { color: getTerritoryClaimColor(i) ?? undefined }]}>Claimed</Text>
+                                                        </View>
+                                                    )}
                                                 </View>
                                             </View>
                                         );
                                     })}
-                                    {/* Blue border: Aqua Bay territory bounds */}
-                                    <View style={[styles.territoryBoundsBox, { left: `${AQUA_BAY_BOUNDS.leftMin}%`, top: `${AQUA_BAY_BOUNDS.topMin}%`, width: `${AQUA_BAY_BOUNDS.leftMax - AQUA_BAY_BOUNDS.leftMin}%`, height: `${AQUA_BAY_BOUNDS.topMax - AQUA_BAY_BOUNDS.topMin}%`, borderColor: AQUA_BAY_BORDER_COLOR }]} />
                                     {/* Greenwood: 15 nodes spread over the territory */}
                                     {game.territories[0]?.missions.map((m, mi) => {
                                         const raw = GREENWOOD_NODE_POSITIONS[mi];
                                         if (!raw) return null;
                                         const { top, left, node } = clampGreenwoodEntry(raw);
-                                        const isCompleted = m.completed;
+                                        const otherTerritory = isTerritoryClaimedByOther(0);
+                                        const otherMission = isMissionClaimedByOther(0, mi);
+                                        const isCompleted = m.completed || otherTerritory || otherMission;
+                                        const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(0, mi) ?? getTerritoryClaimColor(0) ?? myColor) : myColor;
                                         return (
                                             <TouchableOpacity
                                                 key={`gw-${mi}`}
@@ -410,11 +745,11 @@ export default function TerritoryMapScreen() {
                                             >
                                                 <View style={[
                                                     styles.nodeCircle,
-                                                    isCompleted && { backgroundColor: myColor, borderColor: myColor, shadowColor: myColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                     !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                 ]}>
-                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: myColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: myColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                         <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                     </View>
                                                 </View>
@@ -427,7 +762,10 @@ export default function TerritoryMapScreen() {
                                         const raw = AQUA_BAY_NODE_POSITIONS[mi];
                                         if (!raw) return null;
                                         const { top, left, node } = clampAquaBayEntry(raw);
-                                        const isCompleted = m.completed;
+                                        const otherTerritory = isTerritoryClaimedByOther(1);
+                                        const otherMission = isMissionClaimedByOther(1, mi);
+                                        const isCompleted = m.completed || otherTerritory || otherMission;
+                                        const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(1, mi) ?? getTerritoryClaimColor(1) ?? myColor) : myColor;
                                         return (
                                             <TouchableOpacity
                                                 key={`ab-${mi}`}
@@ -438,11 +776,104 @@ export default function TerritoryMapScreen() {
                                             >
                                                 <View style={[
                                                     styles.nodeCircle,
-                                                    isCompleted && { backgroundColor: myColor, borderColor: myColor, shadowColor: myColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                     !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                 ]}>
-                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: myColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: myColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                        <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={styles.nodeNumber}>{node}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                    {/* Solar Peak: 15 nodes spread over the territory */}
+                                    {game.territories[2]?.missions.map((m, mi) => {
+                                        const raw = SOLAR_PEAK_NODE_POSITIONS[mi];
+                                        if (!raw) return null;
+                                        const { top, left, node } = clampSolarPeakEntry(raw);
+                                        const otherTerritory = isTerritoryClaimedByOther(2);
+                                        const otherMission = isMissionClaimedByOther(2, mi);
+                                        const isCompleted = m.completed || otherTerritory || otherMission;
+                                        const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(2, mi) ?? getTerritoryClaimColor(2) ?? myColor) : myColor;
+                                        return (
+                                            <TouchableOpacity
+                                                key={`sp-${mi}`}
+                                                onPress={() => handleNodeTap(2, mi)}
+                                                activeOpacity={0.8}
+                                                hitSlop={NODE_HIT_SLOP}
+                                                style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}
+                                            >
+                                                <View style={[
+                                                    styles.nodeCircle,
+                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                ]}>
+                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                        <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={styles.nodeNumber}>{node}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                    {/* Urban Core: 15 nodes spread over the territory */}
+                                    {game.territories[3]?.missions.map((m, mi) => {
+                                        const raw = URBAN_CORE_NODE_POSITIONS[mi];
+                                        if (!raw) return null;
+                                        const { top, left, node } = clampUrbanCoreEntry(raw);
+                                        const otherTerritory = isTerritoryClaimedByOther(3);
+                                        const otherMission = isMissionClaimedByOther(3, mi);
+                                        const isCompleted = m.completed || otherTerritory || otherMission;
+                                        const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(3, mi) ?? getTerritoryClaimColor(3) ?? myColor) : myColor;
+                                        return (
+                                            <TouchableOpacity
+                                                key={`uc-${mi}`}
+                                                onPress={() => handleNodeTap(3, mi)}
+                                                activeOpacity={0.8}
+                                                hitSlop={NODE_HIT_SLOP}
+                                                style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}
+                                            >
+                                                <View style={[
+                                                    styles.nodeCircle,
+                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                ]}>
+                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                        <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                    </View>
+                                                </View>
+                                                <Text style={styles.nodeNumber}>{node}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                    {/* Wild Haven: 15 nodes spread over the territory */}
+                                    {game.territories[4]?.missions.map((m, mi) => {
+                                        const raw = WILD_HAVEN_NODE_POSITIONS[mi];
+                                        if (!raw) return null;
+                                        const { top, left, node } = clampWildHavenEntry(raw);
+                                        const otherTerritory = isTerritoryClaimedByOther(4);
+                                        const otherMission = isMissionClaimedByOther(4, mi);
+                                        const isCompleted = m.completed || otherTerritory || otherMission;
+                                        const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(4, mi) ?? getTerritoryClaimColor(4) ?? myColor) : myColor;
+                                        return (
+                                            <TouchableOpacity
+                                                key={`wh-${mi}`}
+                                                onPress={() => handleNodeTap(4, mi)}
+                                                activeOpacity={0.8}
+                                                hitSlop={NODE_HIT_SLOP}
+                                                style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}
+                                            >
+                                                <View style={[
+                                                    styles.nodeCircle,
+                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                ]}>
+                                                    <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                    <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                         <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                     </View>
                                                 </View>
@@ -468,8 +899,7 @@ export default function TerritoryMapScreen() {
                                 scrollEventThrottle={16}
                             >
                             <View style={[styles.mapFrameInner, { width: MAP_W, height: MAP_W }]}>
-                                <Image source={require('../../../../assets/images/territory_map.png')} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                                <View style={[styles.territoryBoundsBox, { left: `${AQUA_BAY_BOUNDS.leftMin}%`, top: `${AQUA_BAY_BOUNDS.topMin}%`, width: `${AQUA_BAY_BOUNDS.leftMax - AQUA_BAY_BOUNDS.leftMin}%`, height: `${AQUA_BAY_BOUNDS.topMax - AQUA_BAY_BOUNDS.topMin}%`, borderColor: AQUA_BAY_BORDER_COLOR }]} />
+                                <Image source={require('../../../../assets/images/territory_map.png')} style={StyleSheet.absoluteFill} resizeMode="stretch" />
                                 {game.territories.map((t, i) => {
                                     const pin = SHAPES[i];
                                     const territoryColor = TERRITORY_COLORS[i] ?? TERRITORY_COLORS[0];
@@ -477,22 +907,25 @@ export default function TerritoryMapScreen() {
                                     const isProgress = t.status === 'in_progress';
                                     return (
                                         <View key={t.id} style={[styles.pinContainer, { top: pin.top as any, left: pin.left as any, right: pin.right as any }]}>
-                                            {isClaimed && (<View style={styles.turfBadge}><Text style={styles.turfBadgeText}>👑 YOUR TURF</Text></View>)}
+                                            {getClaimedByUid(i) === user?.uid && (<View style={styles.turfBadge}><Text style={styles.turfBadgeText}>👑 YOUR TURF</Text></View>)}
                                             <TouchableOpacity activeOpacity={0.7} onPress={() => handleTerritoryTap(t, i)}>
-                                                <View style={[styles.pinCircle, { borderColor: isClaimed ? myColor : territoryColor, backgroundColor: isClaimed ? myColor : 'rgba(15,23,42,0.8)' }]}>
+                                                <View style={[styles.pinCircle, { borderColor: (getTerritoryClaimColor(i) ?? (isClaimed ? myColor : territoryColor)), backgroundColor: (getTerritoryClaimColor(i) ?? (isClaimed ? myColor : 'rgba(15,23,42,0.8)')) }]}>
                                                     <Text style={styles.pinEmoji}>{t.emoji}</Text>
                                                     {isProgress && <View style={[styles.pulseCircle, { borderColor: territoryColor }]} />}
                                                 </View>
                                             </TouchableOpacity>
-                                            {i > 1 && (
+                                            {i > 4 && (
                                                 <View style={styles.territoryTiles}>
                                                     {t.missions.map((m, mi) => {
-                                                        const done = m.completed;
+                                                        const otherTerritory = isTerritoryClaimedByOther(i);
+                                                        const otherMission = isMissionClaimedByOther(i, mi);
+                                                        const done = m.completed || otherTerritory || otherMission;
+                                                        const tileColor = (otherTerritory || otherMission) ? (getMissionClaimColor(i, mi) ?? getTerritoryClaimColor(i) ?? myColor) : myColor;
                                                         return (
                                                             <TouchableOpacity key={mi} onPress={() => handleNodeTap(i, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={styles.nodeWrap}>
-                                                                <View style={[styles.nodeCircle, styles.nodeInline, done && { backgroundColor: myColor, borderColor: myColor }, !done && { borderColor: NODE_ACTIVE_BORDER }]}>
-                                                                    <View style={[styles.nodeDepth, done && { backgroundColor: myColor, opacity: 0.6 }, !done && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                                    <View style={[styles.nodeInner, done && { backgroundColor: myColor }, !done && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                                <View style={[styles.nodeCircle, styles.nodeInline, done && { backgroundColor: tileColor, borderColor: tileColor }, !done && { borderColor: NODE_ACTIVE_BORDER }]}>
+                                                                    <View style={[styles.nodeDepth, done && { backgroundColor: tileColor, opacity: 0.6 }, !done && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                                    <View style={[styles.nodeInner, done && { backgroundColor: tileColor }, !done && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                                         <Text style={styles.nodeIcon}>{done ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                                     </View>
                                                                 </View>
@@ -502,8 +935,16 @@ export default function TerritoryMapScreen() {
                                                 </View>
                                             )}
                                             <View style={styles.pinLabel}>
-                                                <Text style={[styles.pinName, isClaimed && { color: myColor }]}>{t.name}</Text>
-                                                {!isClaimed && <Text style={styles.competitiveHint}>Take this turf!</Text>}
+                                                <Text style={[styles.pinName, (getClaimedByUid(i) === user?.uid) && { color: myColor }]}>{t.name}</Text>
+                                                {!getClaimedByUid(i) && !isClaimed && <Text style={styles.competitiveHint}>Take this turf!</Text>}
+                                                {getClaimedByUid(i) && getClaimedByUid(i) !== user?.uid && (
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                                        {getPlayerAvatar(getClaimedByUid(i)!) && (
+                                                            <Image source={{ uri: getPlayerAvatar(getClaimedByUid(i)!) }} style={{ width: 16, height: 16, borderRadius: 8 }} />
+                                                        )}
+                                                        <Text style={[styles.competitiveHint, { color: getTerritoryClaimColor(i) ?? undefined }]}>Claimed</Text>
+                                                    </View>
+                                                )}
                                             </View>
                                         </View>
                                     );
@@ -512,12 +953,15 @@ export default function TerritoryMapScreen() {
                                     const raw = GREENWOOD_NODE_POSITIONS[mi];
                                     if (!raw) return null;
                                     const { top, left, node } = clampGreenwoodEntry(raw);
-                                    const isCompleted = m.completed;
+                                    const otherTerritory = isTerritoryClaimedByOther(0);
+                                    const otherMission = isMissionClaimedByOther(0, mi);
+                                    const isCompleted = m.completed || otherTerritory || otherMission;
+                                    const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(0, mi) ?? getTerritoryClaimColor(0) ?? myColor) : myColor;
                                     return (
                                         <TouchableOpacity key={`gw-${mi}`} onPress={() => handleNodeTap(0, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}>
-                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: myColor, borderColor: myColor, shadowColor: myColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
-                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: myColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: myColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                     <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                 </View>
                                             </View>
@@ -529,12 +973,75 @@ export default function TerritoryMapScreen() {
                                     const raw = AQUA_BAY_NODE_POSITIONS[mi];
                                     if (!raw) return null;
                                     const { top, left, node } = clampAquaBayEntry(raw);
-                                    const isCompleted = m.completed;
+                                    const otherTerritory = isTerritoryClaimedByOther(1);
+                                    const otherMission = isMissionClaimedByOther(1, mi);
+                                    const isCompleted = m.completed || otherTerritory || otherMission;
+                                    const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(1, mi) ?? getTerritoryClaimColor(1) ?? myColor) : myColor;
                                     return (
                                         <TouchableOpacity key={`ab-${mi}`} onPress={() => handleNodeTap(1, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}>
-                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: myColor, borderColor: myColor, shadowColor: myColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
-                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: myColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: myColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                    <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                </View>
+                                            </View>
+                                            <Text style={styles.nodeNumber}>{node}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                                {game.territories[2]?.missions.map((m, mi) => {
+                                    const raw = SOLAR_PEAK_NODE_POSITIONS[mi];
+                                    if (!raw) return null;
+                                    const { top, left, node } = clampSolarPeakEntry(raw);
+                                    const otherTerritory = isTerritoryClaimedByOther(2);
+                                    const otherMission = isMissionClaimedByOther(2, mi);
+                                    const isCompleted = m.completed || otherTerritory || otherMission;
+                                    const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(2, mi) ?? getTerritoryClaimColor(2) ?? myColor) : myColor;
+                                    return (
+                                        <TouchableOpacity key={`sp-${mi}`} onPress={() => handleNodeTap(2, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}>
+                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                    <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                </View>
+                                            </View>
+                                            <Text style={styles.nodeNumber}>{node}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                                {game.territories[3]?.missions.map((m, mi) => {
+                                    const raw = URBAN_CORE_NODE_POSITIONS[mi];
+                                    if (!raw) return null;
+                                    const { top, left, node } = clampUrbanCoreEntry(raw);
+                                    const otherTerritory = isTerritoryClaimedByOther(3);
+                                    const otherMission = isMissionClaimedByOther(3, mi);
+                                    const isCompleted = m.completed || otherTerritory || otherMission;
+                                    const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(3, mi) ?? getTerritoryClaimColor(3) ?? myColor) : myColor;
+                                    return (
+                                        <TouchableOpacity key={`uc-${mi}`} onPress={() => handleNodeTap(3, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}>
+                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
+                                                    <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
+                                                </View>
+                                            </View>
+                                            <Text style={styles.nodeNumber}>{node}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                                {game.territories[4]?.missions.map((m, mi) => {
+                                    const raw = WILD_HAVEN_NODE_POSITIONS[mi];
+                                    if (!raw) return null;
+                                    const { top, left, node } = clampWildHavenEntry(raw);
+                                    const otherTerritory = isTerritoryClaimedByOther(4);
+                                    const otherMission = isMissionClaimedByOther(4, mi);
+                                    const isCompleted = m.completed || otherTerritory || otherMission;
+                                    const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(4, mi) ?? getTerritoryClaimColor(4) ?? myColor) : myColor;
+                                    return (
+                                        <TouchableOpacity key={`wh-${mi}`} onPress={() => handleNodeTap(4, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, { top: top as any, left: left as any }]}>
+                                            <View style={[styles.nodeCircle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
+                                                <View style={[styles.nodeInner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
                                                     <Text style={styles.nodeIcon}>{isCompleted ? '✓' : m.type === 'photo' ? '📷' : '📝'}</Text>
                                                 </View>
                                             </View>
@@ -563,6 +1070,7 @@ export default function TerritoryMapScreen() {
                                 userId={user.uid}
                                 onGameUpdate={setGame}
                                 onClose={() => setSelectedMissionIndex(null)}
+                                roomCode={roomCode ?? undefined}
                             />
                         );
                     })()}
@@ -584,6 +1092,52 @@ export default function TerritoryMapScreen() {
                     </View>
                 </View>
             </ScrollView>
+
+            {/* Winner modal — shown when room game ends */}
+            <Modal visible={showWinnerModal} transparent animationType="fade" onRequestClose={dismissWinnerModal}>
+                <View style={styles.winnerOverlay}>
+                    <View style={styles.winnerCard}>
+                        <Text style={styles.winnerTitle}>Game Over!</Text>
+                        {winnerRankings.length > 0 && (
+                            <>
+                                <Text style={styles.winnerCrown}>👑</Text>
+                                {winnerRankings[0].avatarUrl ? (
+                                    <Image source={{ uri: winnerRankings[0].avatarUrl }} style={[styles.winnerAvatar, { borderColor: winnerRankings[0].color }]} />
+                                ) : (
+                                    <View style={[styles.winnerAvatarFallback, { backgroundColor: winnerRankings[0].color + '30', borderColor: winnerRankings[0].color }]}>
+                                        <Text style={styles.winnerInitial}>{winnerRankings[0].displayName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                                    </View>
+                                )}
+                                <Text style={[styles.winnerName, { color: winnerRankings[0].color }]}>{winnerRankings[0].displayName || 'Player'}</Text>
+                                <Text style={styles.winnerScoreLabel}>{winnerRankings[0].score} pts  ·  {winnerRankings[0].tiles} tiles</Text>
+                            </>
+                        )}
+
+                        {winnerRankings.length > 1 && (
+                            <View style={styles.winnerRunnerUps}>
+                                {winnerRankings.slice(1).map((p, idx) => (
+                                    <View key={p.uid} style={styles.winnerRunnerRow}>
+                                        <Text style={styles.winnerRank}>#{idx + 2}</Text>
+                                        {p.avatarUrl ? (
+                                            <Image source={{ uri: p.avatarUrl }} style={[styles.winnerRunnerAvatar, { borderColor: p.color }]} />
+                                        ) : (
+                                            <View style={[styles.winnerRunnerAvatarFallback, { backgroundColor: p.color + '30', borderColor: p.color }]}>
+                                                <Text style={styles.winnerRunnerInitialText}>{p.displayName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                                            </View>
+                                        )}
+                                        <Text style={{ color: '#fff', fontSize: 13, fontWeight: '600', flex: 1 }} numberOfLines={1}>{p.displayName || 'Player'}</Text>
+                                        <Text style={{ color: p.color, fontSize: 14, fontWeight: '800' }}>{p.score}</Text>
+                                    </View>
+                                ))}
+                            </View>
+                        )}
+
+                        <TouchableOpacity style={styles.winnerDismissBtn} onPress={dismissWinnerModal}>
+                            <Text style={styles.winnerDismissText}>Close</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </ScreenBackground>
     );
 }
@@ -664,6 +1218,7 @@ const styles = StyleSheet.create({
     mapFrameInner: {
         position: 'relative',
         overflow: 'hidden',
+        aspectRatio: 1,
     },
 
     // Pins
@@ -850,4 +1405,188 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
     },
     lockBadgeText: { color: 'rgba(255,255,255,0.5)', fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
+
+    // Room-mode player bar
+    roomPlayersBar: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 8,
+        marginBottom: 16,
+        flexWrap: 'wrap',
+    },
+    roomPlayerCard: {
+        alignItems: 'center',
+        backgroundColor: 'rgba(255,255,255,0.05)',
+        borderRadius: 14,
+        paddingVertical: 10,
+        paddingHorizontal: 10,
+        minWidth: 72,
+        flex: 1,
+        maxWidth: 110,
+        borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.08)',
+        position: 'relative',
+    },
+    roomPlayerAvatar: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 2,
+        marginBottom: 6,
+    },
+    roomPlayerAvatarFallback: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 6,
+    },
+    roomPlayerInitial: {
+        color: '#fff',
+        fontSize: 18,
+        fontWeight: '800',
+    },
+    roomPlayerName: {
+        fontSize: 11,
+        fontWeight: '700',
+        maxWidth: 80,
+        textAlign: 'center',
+    },
+    roomPlayerScore: {
+        fontSize: 18,
+        fontWeight: '900',
+        marginTop: 2,
+    },
+    roomPlayerTiles: {
+        color: 'rgba(255,255,255,0.4)',
+        fontSize: 9,
+        fontWeight: '600',
+        marginTop: 1,
+    },
+    roomPlayerLeader: {
+        position: 'absolute',
+        top: -8,
+        right: -4,
+        fontSize: 16,
+    },
+
+    // Winner modal
+    winnerOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.85)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    winnerCard: {
+        backgroundColor: '#1a1d2e',
+        borderRadius: 24,
+        padding: 28,
+        alignItems: 'center',
+        width: '100%',
+        maxWidth: 340,
+        borderWidth: 2,
+        borderColor: 'rgba(255,193,7,0.4)',
+        shadowColor: '#FFC107',
+        shadowOffset: { width: 0, height: 0 },
+        shadowOpacity: 0.3,
+        shadowRadius: 20,
+        elevation: 20,
+    },
+    winnerTitle: {
+        color: '#fff',
+        fontSize: 26,
+        fontWeight: '900',
+        letterSpacing: 1,
+        marginBottom: 8,
+    },
+    winnerCrown: {
+        fontSize: 40,
+        marginBottom: 4,
+    },
+    winnerAvatar: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        borderWidth: 3,
+        marginBottom: 10,
+    },
+    winnerAvatarFallback: {
+        width: 72,
+        height: 72,
+        borderRadius: 36,
+        borderWidth: 3,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 10,
+    },
+    winnerInitial: {
+        color: '#fff',
+        fontSize: 30,
+        fontWeight: '900',
+    },
+    winnerName: {
+        fontSize: 20,
+        fontWeight: '800',
+        marginBottom: 4,
+    },
+    winnerScoreLabel: {
+        color: 'rgba(255,255,255,0.5)',
+        fontSize: 14,
+        fontWeight: '600',
+        marginBottom: 16,
+    },
+    winnerRunnerUps: {
+        width: '100%',
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(255,255,255,0.1)',
+        paddingTop: 14,
+        gap: 10,
+    },
+    winnerRunnerRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+    },
+    winnerRank: {
+        color: 'rgba(255,255,255,0.4)',
+        fontSize: 14,
+        fontWeight: '800',
+        width: 24,
+    },
+    winnerRunnerAvatar: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        borderWidth: 2,
+    },
+    winnerRunnerAvatarFallback: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    winnerRunnerInitialText: {
+        color: '#fff',
+        fontSize: 13,
+        fontWeight: '800',
+    },
+    winnerDismissBtn: {
+        marginTop: 18,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        paddingHorizontal: 32,
+        paddingVertical: 10,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.15)',
+    },
+    winnerDismissText: {
+        color: '#fff',
+        fontSize: 14,
+        fontWeight: '700',
+    },
 });

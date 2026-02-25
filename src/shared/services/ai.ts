@@ -1,6 +1,6 @@
 // src/shared/services/ai.ts
 // ✅ Firebase AI Logic (Vertex AI backend) — No API key, uses Firebase Auth
-import { getAI, getGenerativeModel, VertexAIBackend } from 'firebase/ai';
+import { getAI, getGenerativeModel, getImagenModel, VertexAIBackend } from 'firebase/ai';
 import app from '../../config/firebase/config';
 
 // Available Gemini models via Vertex AI
@@ -21,6 +21,34 @@ const DEFAULT_MODEL = GEMINI_MODELS.FLASH;
  */
 const getModel = (modelName: string = DEFAULT_MODEL) => {
   return getGenerativeModel(ai, { model: modelName });
+};
+
+// ─────────────────────────────────────────────
+// IMAGEN — Avatar Image Generation
+// ─────────────────────────────────────────────
+
+const imagenModel = getImagenModel(ai, { model: 'imagen-3.0-generate-002' });
+
+/**
+ * Generate a player avatar image from a text prompt.
+ * Returns a base64 data URI (image/png).
+ */
+export const generateAvatarImage = async (prompt: string): Promise<string> => {
+  const safePrompt = `A game avatar character: ${prompt}. Style: colorful cartoon/chibi, simple background, friendly, suitable for a board game player icon.`;
+  try {
+    const response = await imagenModel.generateImages(safePrompt);
+    if (!response.images || response.images.length === 0) {
+      throw new Error('No image generated. Try a different description.');
+    }
+    const img = response.images[0];
+    const mimeType = (img as any).mimeType || 'image/png';
+    const b64 = (img as any).bytesBase64Encoded || (img as any).image?.bytesBase64Encoded;
+    if (!b64) throw new Error('Image data missing from response');
+    return `data:${mimeType};base64,${b64}`;
+  } catch (error: any) {
+    console.error('❌ generateAvatarImage error:', error);
+    throw new Error(error.message || 'Failed to generate avatar image');
+  }
 };
 
 // ─────────────────────────────────────────────

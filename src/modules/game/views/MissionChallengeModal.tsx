@@ -26,10 +26,12 @@ export interface MissionChallengeModalProps {
     userId: string;
     onGameUpdate: (g: GameState) => void;
     onClose: () => void;
+    /** When in a room, pass so completing a territory claims it for everyone */
+    roomCode?: string;
 }
 
 export default function MissionChallengeModal({
-    visible, mission, missionIndex, territoryIndex, game, userId, onGameUpdate, onClose,
+    visible, mission, missionIndex, territoryIndex, game, userId, onGameUpdate, onClose, roomCode,
 }: MissionChallengeModalProps) {
     const theme = SDG_THEME[mission.sdgType] || SDG_THEME['SDG 13'];
     const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -101,7 +103,7 @@ export default function MissionChallengeModal({
             const stars = attempt <= 1 ? 3 : attempt === 2 ? 2 : 1;
             setEarnedStars(stars); setIsCorrect(true); setShowResult(true);
             setSubmitting(true);
-            try { setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive)); } catch (e: any) { Alert.alert('Error', e.message); }
+            try { setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive, roomCode)); } catch (e: any) { Alert.alert('Error', e.message); }
             if (scoreBoosterActive) setScoreBoosterActive(false);
             setSubmitting(false);
         } else {
@@ -152,7 +154,7 @@ export default function MissionChallengeModal({
             } else {
                 const stars = verification.confidence >= 95 ? 3 : verification.confidence >= 90 ? 2 : 1;
                 setEarnedStars(stars); setIsCorrect(true); setShowResult(true);
-                setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive));
+                setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive, roomCode));
                 if (scoreBoosterActive) setScoreBoosterActive(false);
             }
         } catch (error) {
