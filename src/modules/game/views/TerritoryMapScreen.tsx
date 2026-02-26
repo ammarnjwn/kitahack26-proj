@@ -901,7 +901,7 @@ export default function TerritoryMapScreen() {
                                     {game.territories[0]?.missions.map((m, mi) => {
                                         const raw = GREENWOOD_NODE_POSITIONS[mi];
                                         if (!raw) return null;
-                                        const { top, left, node } = clampGreenwoodEntry(raw);
+                                        const { top, left } = clampGreenwoodEntry(raw);
                                         const locked = isTerritoryLocked(0);
                                         const otherTerritory = isTerritoryClaimedByOther(0);
                                         const otherMission = isMissionClaimedByOther(0, mi);
@@ -926,7 +926,6 @@ export default function TerritoryMapScreen() {
                                                         <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
@@ -934,7 +933,7 @@ export default function TerritoryMapScreen() {
                                     {game.territories[1]?.missions.map((m, mi) => {
                                         const raw = AQUA_BAY_NODE_POSITIONS[mi];
                                         if (!raw) return null;
-                                        const { top, left, node } = clampAquaBayEntry(raw);
+                                        const { top, left } = clampAquaBayEntry(raw);
                                         const locked = isTerritoryLocked(1);
                                         const otherTerritory = isTerritoryClaimedByOther(1);
                                         const otherMission = isMissionClaimedByOther(1, mi);
@@ -959,7 +958,6 @@ export default function TerritoryMapScreen() {
                                                         <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
@@ -967,7 +965,7 @@ export default function TerritoryMapScreen() {
                                     {game.territories[2]?.missions.map((m, mi) => {
                                         const raw = SOLAR_PEAK_NODE_POSITIONS[mi];
                                         if (!raw) return null;
-                                        const { top, left, node } = clampSolarPeakEntry(raw);
+                                        const { top, left } = clampSolarPeakEntry(raw);
                                         const locked = isTerritoryLocked(2);
                                         const otherTerritory = isTerritoryClaimedByOther(2);
                                         const otherMission = isMissionClaimedByOther(2, mi);
@@ -992,7 +990,6 @@ export default function TerritoryMapScreen() {
                                                         <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
@@ -1000,7 +997,8 @@ export default function TerritoryMapScreen() {
                                     {game.territories[3]?.missions.map((m, mi) => {
                                         const raw = URBAN_CORE_NODE_POSITIONS[mi];
                                         if (!raw) return null;
-                                        const { top, left, node } = clampUrbanCoreEntry(raw);
+                                        const { top, left } = clampUrbanCoreEntry(raw);
+                                        const locked = isTerritoryLocked(3);
                                         const otherTerritory = isTerritoryClaimedByOther(3);
                                         const otherMission = isMissionClaimedByOther(3, mi);
                                         const isCompleted = m.completed || otherTerritory || otherMission;
@@ -1015,15 +1013,15 @@ export default function TerritoryMapScreen() {
                                             >
                                                 <View style={[
                                                     styles.nodeCircle,
-                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
-                                                    !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    locked && styles.nodeLocked,
+                                                    !locked && isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    !locked && !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                 ]}>
-                                                    <View style={[styles.nodeDepth, nodeDims.depth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                    <View style={[styles.nodeInner, nodeDims.inner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
-                                                        <Text style={[styles.nodeIcon, nodeDims.icon]}>{isCompleted ? '✓' : '📷'}</Text>
+                                                    <View style={[styles.nodeDepth, nodeDims.depth, !locked && isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, (locked || !isCompleted) && { backgroundColor: locked ? '#555' : '#E6A800', opacity: locked ? 0.3 : 0.5 }]} />
+                                                    <View style={[styles.nodeInner, nodeDims.inner, !locked && isCompleted && { backgroundColor: nodeColor }, !locked && !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }, locked && { backgroundColor: 'rgba(80,80,80,0.5)' }]}>
+                                                        <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
@@ -1031,7 +1029,8 @@ export default function TerritoryMapScreen() {
                                     {game.territories[4]?.missions.map((m, mi) => {
                                         const raw = WILD_HAVEN_NODE_POSITIONS[mi];
                                         if (!raw) return null;
-                                        const { top, left, node } = clampWildHavenEntry(raw);
+                                        const { top, left } = clampWildHavenEntry(raw);
+                                        const locked = isTerritoryLocked(4);
                                         const otherTerritory = isTerritoryClaimedByOther(4);
                                         const otherMission = isMissionClaimedByOther(4, mi);
                                         const isCompleted = m.completed || otherTerritory || otherMission;
@@ -1046,15 +1045,15 @@ export default function TerritoryMapScreen() {
                                             >
                                                 <View style={[
                                                     styles.nodeCircle,
-                                                    isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
-                                                    !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    locked && styles.nodeLocked,
+                                                    !locked && isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
+                                                    !locked && !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 },
                                                 ]}>
-                                                    <View style={[styles.nodeDepth, nodeDims.depth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                    <View style={[styles.nodeInner, nodeDims.inner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
-                                                        <Text style={[styles.nodeIcon, nodeDims.icon]}>{isCompleted ? '✓' : '📷'}</Text>
+                                                    <View style={[styles.nodeDepth, nodeDims.depth, !locked && isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, (locked || !isCompleted) && { backgroundColor: locked ? '#555' : '#E6A800', opacity: locked ? 0.3 : 0.5 }]} />
+                                                    <View style={[styles.nodeInner, nodeDims.inner, !locked && isCompleted && { backgroundColor: nodeColor }, !locked && !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }, locked && { backgroundColor: 'rgba(80,80,80,0.5)' }]}>
+                                                        <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                     </View>
                                                 </View>
-                                                <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                             </TouchableOpacity>
                                         );
                                     })}
@@ -1131,67 +1130,67 @@ export default function TerritoryMapScreen() {
                                 {game.territories[0]?.missions.map((m, mi) => {
                                     const raw = GREENWOOD_NODE_POSITIONS[mi];
                                     if (!raw) return null;
-                                    const { top, left, node } = clampGreenwoodEntry(raw);
+                                    const { top, left } = clampGreenwoodEntry(raw);
+                                    const locked = isTerritoryLocked(0);
                                     const otherTerritory = isTerritoryClaimedByOther(0);
                                     const otherMission = isMissionClaimedByOther(0, mi);
                                     const isCompleted = m.completed || otherTerritory || otherMission;
                                     const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(0, mi) ?? getTerritoryClaimColor(0) ?? myColor) : myColor;
                                     return (
                                         <TouchableOpacity key={`gw-${mi}`} onPress={() => handleNodeTap(0, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, nodeDims.absolute, { top: top as any, left: left as any }]}>
-                                            <View style={[styles.nodeCircle, nodeDims.circle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
-                                                <View style={[styles.nodeDepth, nodeDims.depth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                <View style={[styles.nodeInner, nodeDims.inner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
-                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{isCompleted ? '✓' : '📷'}</Text>
+                                            <View style={[styles.nodeCircle, nodeDims.circle, locked && styles.nodeLocked, !locked && isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !locked && !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, nodeDims.depth, !locked && isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, (locked || !isCompleted) && { backgroundColor: locked ? '#555' : '#E6A800', opacity: locked ? 0.3 : 0.5 }]} />
+                                                <View style={[styles.nodeInner, nodeDims.inner, !locked && isCompleted && { backgroundColor: nodeColor }, !locked && !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }, locked && { backgroundColor: 'rgba(80,80,80,0.5)' }]}>
+                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                 </View>
                                             </View>
-                                            <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
                                 {game.territories[1]?.missions.map((m, mi) => {
                                     const raw = AQUA_BAY_NODE_POSITIONS[mi];
                                     if (!raw) return null;
-                                    const { top, left, node } = clampAquaBayEntry(raw);
+                                    const { top, left } = clampAquaBayEntry(raw);
+                                    const locked = isTerritoryLocked(1);
                                     const otherTerritory = isTerritoryClaimedByOther(1);
                                     const otherMission = isMissionClaimedByOther(1, mi);
                                     const isCompleted = m.completed || otherTerritory || otherMission;
                                     const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(1, mi) ?? getTerritoryClaimColor(1) ?? myColor) : myColor;
                                     return (
                                         <TouchableOpacity key={`ab-${mi}`} onPress={() => handleNodeTap(1, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, nodeDims.absolute, { top: top as any, left: left as any }]}>
-                                            <View style={[styles.nodeCircle, nodeDims.circle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
-                                                <View style={[styles.nodeDepth, nodeDims.depth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                <View style={[styles.nodeInner, nodeDims.inner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
-                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{isCompleted ? '✓' : '📷'}</Text>
+                                            <View style={[styles.nodeCircle, nodeDims.circle, locked && styles.nodeLocked, !locked && isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !locked && !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, nodeDims.depth, !locked && isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, (locked || !isCompleted) && { backgroundColor: locked ? '#555' : '#E6A800', opacity: locked ? 0.3 : 0.5 }]} />
+                                                <View style={[styles.nodeInner, nodeDims.inner, !locked && isCompleted && { backgroundColor: nodeColor }, !locked && !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }, locked && { backgroundColor: 'rgba(80,80,80,0.5)' }]}>
+                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                 </View>
                                             </View>
-                                            <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
                                 {game.territories[2]?.missions.map((m, mi) => {
                                     const raw = SOLAR_PEAK_NODE_POSITIONS[mi];
                                     if (!raw) return null;
-                                    const { top, left, node } = clampSolarPeakEntry(raw);
+                                    const { top, left } = clampSolarPeakEntry(raw);
+                                    const locked = isTerritoryLocked(2);
                                     const otherTerritory = isTerritoryClaimedByOther(2);
                                     const otherMission = isMissionClaimedByOther(2, mi);
                                     const isCompleted = m.completed || otherTerritory || otherMission;
                                     const nodeColor = (otherTerritory || otherMission) ? (getMissionClaimColor(2, mi) ?? getTerritoryClaimColor(2) ?? myColor) : myColor;
                                     return (
                                         <TouchableOpacity key={`sp-${mi}`} onPress={() => handleNodeTap(2, mi)} activeOpacity={0.8} hitSlop={NODE_HIT_SLOP} style={[styles.nodeAbsolute, nodeDims.absolute, { top: top as any, left: left as any }]}>
-                                            <View style={[styles.nodeCircle, nodeDims.circle, isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
-                                                <View style={[styles.nodeDepth, nodeDims.depth, isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, !isCompleted && { backgroundColor: '#E6A800', opacity: 0.5 }]} />
-                                                <View style={[styles.nodeInner, nodeDims.inner, isCompleted && { backgroundColor: nodeColor }, !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }]}>
-                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{isCompleted ? '✓' : '📷'}</Text>
+                                            <View style={[styles.nodeCircle, nodeDims.circle, locked && styles.nodeLocked, !locked && isCompleted && { backgroundColor: nodeColor, borderColor: nodeColor, shadowColor: nodeColor, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }, !locked && !isCompleted && { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: NODE_ACTIVE_BORDER, shadowColor: NODE_ACTIVE_COLOR, shadowOpacity: 0.4, shadowRadius: 6, elevation: 6 }]}>
+                                                <View style={[styles.nodeDepth, nodeDims.depth, !locked && isCompleted && { backgroundColor: nodeColor, opacity: 0.6 }, (locked || !isCompleted) && { backgroundColor: locked ? '#555' : '#E6A800', opacity: locked ? 0.3 : 0.5 }]} />
+                                                <View style={[styles.nodeInner, nodeDims.inner, !locked && isCompleted && { backgroundColor: nodeColor }, !locked && !isCompleted && { backgroundColor: NODE_ACTIVE_COLOR }, locked && { backgroundColor: 'rgba(80,80,80,0.5)' }]}>
+                                                    <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                 </View>
                                             </View>
-                                            <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
                                 {game.territories[3]?.missions.map((m, mi) => {
                                     const raw = URBAN_CORE_NODE_POSITIONS[mi];
                                     if (!raw) return null;
-                                    const { top, left, node } = clampUrbanCoreEntry(raw);
+                                    const { top, left } = clampUrbanCoreEntry(raw);
                                     const locked = isTerritoryLocked(3);
                                     const otherTerritory = isTerritoryClaimedByOther(3);
                                     const otherMission = isMissionClaimedByOther(3, mi);
@@ -1205,14 +1204,13 @@ export default function TerritoryMapScreen() {
                                                     <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                 </View>
                                             </View>
-                                            <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}
                                 {game.territories[4]?.missions.map((m, mi) => {
                                     const raw = WILD_HAVEN_NODE_POSITIONS[mi];
                                     if (!raw) return null;
-                                    const { top, left, node } = clampWildHavenEntry(raw);
+                                    const { top, left } = clampWildHavenEntry(raw);
                                     const locked = isTerritoryLocked(4);
                                     const otherTerritory = isTerritoryClaimedByOther(4);
                                     const otherMission = isMissionClaimedByOther(4, mi);
@@ -1226,7 +1224,6 @@ export default function TerritoryMapScreen() {
                                                     <Text style={[styles.nodeIcon, nodeDims.icon]}>{locked ? '🔒' : (isCompleted ? '✓' : '📷')}</Text>
                                                 </View>
                                             </View>
-                                            <Text style={[styles.nodeNumber, nodeDims.number]}>{node}</Text>
                                         </TouchableOpacity>
                                     );
                                 })}

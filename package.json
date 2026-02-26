@@ -8,7 +8,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "reset-scores": "node scripts/reset-all-scores.js"
+    "reset-scores": "node scripts/reset-all-scores.js",
+    "deploy:rules": "firebase deploy --only firestore:rules"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
