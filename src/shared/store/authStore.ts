@@ -53,5 +53,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
 // Initialize auth state listener
 AuthRepository.onAuthStateChanged((user) => {
+  console.log("🔐 [AUTH] Auth state changed:", { 
+    uid: user?.uid, 
+    email: user?.email,
+    displayName: user?.displayName 
+  });
   useAuthStore.getState().setUser(user);
 });

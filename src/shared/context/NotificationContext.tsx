@@ -101,7 +101,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     // Subscribe to friend request acceptances
     useEffect(() => {
-        if (!user?.uid) return;
+        if (!user?.uid) {
+            console.log("⚠️ [NOTIF] No user UID, skipping friend request subscription");
+            return;
+        }
+        console.log("🔔 [NOTIF] Subscribing to friend requests for:", user.uid);
         const unsub = subscribeToAcceptedRequests(user.uid, (req) => {
             pushNotification({
                 id: `fr_${req.to}_${req.timestamp}`,
@@ -111,12 +115,19 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
                 icon: '🤝',
             });
         });
-        return () => unsub();
+        return () => {
+            console.log("🔕 [NOTIF] Unsubscribing from friend requests");
+            unsub();
+        };
     }, [user?.uid, pushNotification]);
 
     // Subscribe to room invites
     useEffect(() => {
-        if (!user?.uid) return;
+        if (!user?.uid) {
+            console.log("⚠️ [NOTIF] No user UID, skipping room invite subscription");
+            return;
+        }
+        console.log("🔔 [NOTIF] Subscribing to room invites for:", user.uid);
         const unsub = subscribeToRoomInvites(user.uid, (invites) => {
             for (const invite of invites) {
                 pushNotification({
@@ -129,7 +140,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
                 });
             }
         });
-        return () => unsub();
+        return () => {
+            console.log("🔕 [NOTIF] Unsubscribing from room invites");
+            unsub();
+        };
     }, [user?.uid, pushNotification]);
 
     const handleJoinRoom = useCallback(async (notif: AppNotification) => {

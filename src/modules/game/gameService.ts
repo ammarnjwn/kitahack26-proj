@@ -509,10 +509,14 @@ export async function updatePlayerAvatar(code: string, uid: string, avatarUrl: s
 
 /** Subscribe to room updates (e.g. when another player joins). */
 export function subscribeToRoom(code: string, onUpdate: (room: GameRoom) => void): () => void {
+    console.log('🔍 [GAME] Setting up room listener for:', code);
     const ref = doc(db, 'rooms', code.toUpperCase());
     return onSnapshot(ref, (snap) => {
+        console.log('✅ [GAME] Room snapshot received');
         if (!snap.exists()) return;
         onUpdate(snap.data() as GameRoom);
+    }, (error) => {
+        console.error('❌ [GAME] Room listener error:', error.code, error.message);
     });
 }
 
@@ -534,10 +538,14 @@ export async function startGame(roomCode: string, timerMinutes: number = 10): Pr
 
 /** Subscribe to shared room game (territory claims). */
 export function subscribeToRoomGame(roomCode: string, onUpdate: (game: RoomGame) => void): () => void {
+    console.log('🔍 [GAME] Setting up roomGame listener for:', roomCode);
     const ref = doc(db, 'roomGames', roomCode.toUpperCase());
     return onSnapshot(ref, (snap) => {
+        console.log('✅ [GAME] RoomGame snapshot received');
         if (!snap.exists()) return;
         onUpdate(snap.data() as RoomGame);
+    }, (error) => {
+        console.error('❌ [GAME] RoomGame listener error:', error.code, error.message);
     });
 }
 
@@ -582,7 +590,9 @@ const WORLD_REF = doc(db, 'world', 'global');
 
 /** Subscribe to global world state (territory claims + player colors/names). */
 export function subscribeToWorldState(onUpdate: (state: WorldState | null) => void): () => void {
+    console.log('🔍 [GAME] Setting up worldState listener');
     return onSnapshot(WORLD_REF, (snap) => {
+        console.log('✅ [GAME] WorldState snapshot received');
         if (!snap.exists()) {
             onUpdate(null);
             return;
@@ -594,6 +604,8 @@ export function subscribeToWorldState(onUpdate: (state: WorldState | null) => vo
             playerColors: data.playerColors || {},
             playerNames: data.playerNames || {},
         });
+    }, (error) => {
+        console.error('❌ [GAME] WorldState listener error:', error.code, error.message);
     });
 }
 

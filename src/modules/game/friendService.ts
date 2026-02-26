@@ -140,18 +140,23 @@ export async function getIncomingRequests(myUid: string): Promise<FriendRequest[
 
 /** Subscribe to incoming friend requests */
 export function subscribeToIncomingRequests(myUid: string, onUpdate: (requests: FriendRequest[]) => void): () => void {
+    console.log('🔍 [FRIEND] Setting up incomingRequests listener for:', myUid);
     const q = query(
         collection(db, 'friendRequests'),
         where('to', '==', myUid),
         where('status', '==', 'pending'),
     );
     return onSnapshot(q, (snap) => {
+        console.log('✅ [FRIEND] IncomingRequests snapshot received:', snap.size);
         onUpdate(snap.docs.map(d => d.data() as FriendRequest));
+    }, (error) => {
+        console.error('❌ [FRIEND] IncomingRequests listener error:', error.code, error.message);
     });
 }
 
 /** Subscribe to requests I sent that were just accepted (for notification) */
 export function subscribeToAcceptedRequests(myUid: string, onAccepted: (req: FriendRequest) => void): () => void {
+    console.log('🔍 [FRIEND] Setting up acceptedRequests listener for:', myUid);
     const q = query(
         collection(db, 'friendRequests'),
         where('from', '==', myUid),
@@ -159,6 +164,8 @@ export function subscribeToAcceptedRequests(myUid: string, onAccepted: (req: Fri
     );
     let firstSnapshot = true;
     return onSnapshot(q, (snap) => {
+        console.log('✅ [FRIEND] AcceptedRequests snapshot received:', snap.size);
+    
         if (firstSnapshot) {
             // Skip the initial snapshot — only notify on new changes
             firstSnapshot = false;
@@ -169,6 +176,8 @@ export function subscribeToAcceptedRequests(myUid: string, onAccepted: (req: Fri
                 onAccepted(change.doc.data() as FriendRequest);
             }
         });
+    }, (error) => {
+        console.error('❌ [FRIEND] AcceptedRequests listener error:', error.code, error.message);
     });
 }
 
@@ -232,15 +241,20 @@ export async function sendRoomInvite(roomCode: string, fromUid: string, fromName
 
 /** Subscribe to room invites for the current user */
 export function subscribeToRoomInvites(myUid: string, onUpdate: (invites: RoomInvite[]) => void): () => void {
+    console.log('🔍 [ROOM] Setting up roomInvites listener for:', myUid);
     const q = query(
         collection(db, 'roomInvites'),
         where('toUid', '==', myUid),
     );
     return onSnapshot(q, (snap) => {
+        console.log('✅ [ROOM] RoomInvites snapshot received:', snap.size);
+    
         const invites = snap.docs.map(d => ({ id: d.id, ...d.data() } as RoomInvite));
         // Only show invites from the last 5 minutes
         const cutoff = Date.now() - 5 * 60 * 1000;
         onUpdate(invites.filter(i => i.timestamp > cutoff));
+    }, (error) => {
+        console.error('❌ [ROOM] RoomInvites listener error:', error.code, error.message);
     });
 }
 

@@ -37,24 +37,34 @@ export default function HomeScreen() {
 
   useEffect(() => {
     const fetchUserData = async () => {
-      if (user?.uid) {
-        setLoading(true);
-        try {
-          const userDoc = await getDoc(doc(db, "users", `user_${user.uid}`));
-          if (userDoc.exists()) {
-            setUserData(userDoc.data() as UserData);
-          }
-          // Also load game state for XP/level
-          const game = await loadOrCreateGame(user.uid);
-          setGameState(game);
-          const reqs = await getIncomingRequests(user.uid);
-          setPendingRequests(reqs.length);
-        } catch (error: unknown) {
-          console.error("Error fetching user data:", error);
-          Alert.alert("Connection Error", "Couldn't load your data. Try again later.");
-        } finally {
-          setLoading(false);
+      console.log("🔍 [HOME] User state:", { uid: user?.uid, email: user?.email });
+      if (!user?.uid) {
+        console.log("⚠️ [HOME] No user UID, skipping data fetch");
+        return;
+      }
+      
+      setLoading(true);
+      try {
+        console.log("📡 [HOME] Fetching user data for:", user.uid);
+        const userDoc = await getDoc(doc(db, "users", `user_${user.uid}`));
+        if (userDoc.exists()) {
+          setUserData(userDoc.data() as UserData);
+          console.log("✅ [HOME] User data loaded");
+        } else {
+          console.log("⚠️ [HOME] User document doesn't exist");
         }
+        // Also load game state for XP/level
+        const game = await loadOrCreateGame(user.uid);
+        setGameState(game);
+        console.log("✅ [HOME] Game state loaded");
+        const reqs = await getIncomingRequests(user.uid);
+        setPendingRequests(reqs.length);
+        console.log("✅ [HOME] Friend requests loaded:", reqs.length);
+      } catch (error: unknown) {
+        console.error("❌ [HOME] Error fetching user data:", error);
+        Alert.alert("Connection Error", "Couldn't load your data. Try again later.");
+      } finally {
+        setLoading(false);
       }
     };
     fetchUserData();
