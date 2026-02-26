@@ -1,9 +1,9 @@
 /**
- * Mission Challenge Modal — Photo/quiz challenge sheet (used from map or path)
+ * Mission Challenge Modal — Snap/photo challenge sheet (used from map or path)
  */
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, TouchableOpacity, Modal, StyleSheet, Alert, ActivityIndicator, Platform,
+    View, Text, TouchableOpacity, Modal, StyleSheet, Alert, ActivityIndicator, Platform, ScrollView,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { completeMission, useInventoryItem } from '../gameService';
@@ -28,22 +28,19 @@ export interface MissionChallengeModalProps {
     onClose: () => void;
     /** When in a room, pass so completing a territory claims it for everyone */
     roomCode?: string;
+    /** Single-player story mode: don't sync claims to world (local progress only) */
+    singlePlayer?: boolean;
 }
 
 export default function MissionChallengeModal({
-    visible, mission, missionIndex, territoryIndex, game, userId, onGameUpdate, onClose, roomCode,
+    visible, mission, missionIndex, territoryIndex, game, userId, onGameUpdate, onClose, roomCode, singlePlayer,
 }: MissionChallengeModalProps) {
     const theme = SDG_THEME[mission.sdgType] || SDG_THEME['SDG 13'];
-    const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
     const [showResult, setShowResult] = useState(false);
     const [isCorrect, setIsCorrect] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [quizAttempts, setQuizAttempts] = useState(0);
     const [earnedStars, setEarnedStars] = useState(0);
-    const [hintUsed, setHintUsed] = useState(false);
-    const [eliminatedOptions, setEliminatedOptions] = useState<number[]>([]);
     const [photoClueText, setPhotoClueText] = useState<string | null>(null);
-    const [starShieldActive, setStarShieldActive] = useState(false);
     const [scoreBoosterActive, setScoreBoosterActive] = useState(false);
     const [generatedPhotoMission, setGeneratedPhotoMission] = useState<GeneratedPhotoMission | null>(null);
     const [photoMissionLoading, setPhotoMissionLoading] = useState(false);
@@ -57,62 +54,29 @@ export default function MissionChallengeModal({
     const setGame = (g: GameState) => { onGameUpdate(g); };
 
     useEffect(() => {
-        if (!visible || mission.type !== 'photo' || !territory) return;
+        if (!visible || !territory) return;
         setGeneratedPhotoMission(null);
         setPhotoMissionLoading(true);
         generatePhotoMissionForTerritory(territory.name, territory.sdgType)
             .then(setGeneratedPhotoMission)
             .catch(() => { /* keep mission as fallback */ })
             .finally(() => setPhotoMissionLoading(false));
-    }, [visible, mission.type, mission.id, territory?.name, territory?.sdgType]);
+    }, [visible, mission.id, territory?.name, territory?.sdgType]);
 
-    const displayMission: Mission = mission.type === 'photo' && generatedPhotoMission
+    const displayMission: Mission = generatedPhotoMission
         ? { ...mission, title: generatedPhotoMission.title, instruction: generatedPhotoMission.instruction, targetObject: generatedPhotoMission.targetObject, lesson: generatedPhotoMission.lesson }
         : mission;
 
-    const useQuizHint = async () => {
-        if (!inventory.quiz_hint || hintUsed) return;
-        const wrongIdxs = (mission.options || []).map((_, i) => i).filter(i => i !== mission.correctAnswer);
-        setEliminatedOptions(wrongIdxs.slice(0, 2));
-        setHintUsed(true);
-        try { setGame(await useInventoryItem(userId, game, 'quiz_hint')); } catch (e: any) { Alert.alert('Error', e.message); }
-    };
     const usePhotoClue = async () => {
         if (!inventory.photo_clue || photoClueText) return;
-        const target = (mission.type === 'photo' && generatedPhotoMission ? generatedPhotoMission.targetObject : mission.targetObject) || mission.targetObject;
+        const target = (generatedPhotoMission ? generatedPhotoMission.targetObject : mission.targetObject) || mission.targetObject;
         setPhotoClueText(`Look for: ${target}. Tip: Try to get a clear, close-up shot!`);
         try { setGame(await useInventoryItem(userId, game, 'photo_clue')); } catch (e: any) { Alert.alert('Error', e.message); }
-    };
-    const useStarShield = async () => {
-        if (!inventory.star_shield || starShieldActive) return;
-        setStarShieldActive(true);
-        try { setGame(await useInventoryItem(userId, game, 'star_shield')); } catch (e: any) { Alert.alert('Error', e.message); }
     };
     const useScoreBooster = async () => {
         if (!inventory.score_booster || scoreBoosterActive) return;
         setScoreBoosterActive(true);
         try { setGame(await useInventoryItem(userId, game, 'score_booster')); } catch (e: any) { Alert.alert('Error', e.message); }
-    };
-
-    const handleQuizSubmit = async () => {
-        if (selectedAnswer === null) return;
-        const correct = selectedAnswer === mission.correctAnswer;
-        const attempt = starShieldActive && !correct ? quizAttempts : quizAttempts + 1;
-        if (!starShieldActive || correct) setQuizAttempts(attempt);
-        if (correct) {
-            const stars = attempt <= 1 ? 3 : attempt === 2 ? 2 : 1;
-            setEarnedStars(stars); setIsCorrect(true); setShowResult(true);
-            setSubmitting(true);
-            try { setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive, roomCode)); } catch (e: any) { Alert.alert('Error', e.message); }
-            if (scoreBoosterActive) setScoreBoosterActive(false);
-            setSubmitting(false);
-        } else {
-            if (starShieldActive) {
-                setStarShieldActive(false);
-                Alert.alert('🛡️ Shield Activated!', 'Wrong answer didn\'t count! Try again.');
-                setSelectedAnswer(null);
-            } else { setIsCorrect(false); setShowResult(true); }
-        }
     };
 
     // Step 1: Open camera, store base64 — does NOT verify or award points
@@ -143,7 +107,7 @@ export default function MissionChallengeModal({
     // Step 2: Verify stored photo via Vertex AI — awards points ONLY if AI passes
     const handleVerifyPhoto = async () => {
         if (!capturedBase64) return;
-        const target = (mission.type === 'photo' && generatedPhotoMission
+        const target = (generatedPhotoMission
             ? generatedPhotoMission.targetObject
             : mission.targetObject) || mission.targetObject;
         setSubmitting(true);
@@ -154,19 +118,30 @@ export default function MissionChallengeModal({
             } else {
                 const stars = verification.confidence >= 95 ? 3 : verification.confidence >= 90 ? 2 : 1;
                 setEarnedStars(stars); setIsCorrect(true); setShowResult(true);
-                setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive, roomCode));
+                setGame(await completeMission(userId, game, territoryIndex, missionIndex, stars, scoreBoosterActive, singlePlayer ? undefined : roomCode, !!singlePlayer));
                 if (scoreBoosterActive) setScoreBoosterActive(false);
             }
-        } catch (error) {
-            console.error('handleVerifyPhoto error:', error);
-            Alert.alert('Verification Error', 'Could not verify your photo. Please try again.');
+        } catch (error: any) {
+            console.error('❌ [MISSION] Error:', JSON.stringify({
+                code: error?.code,
+                message: error?.message,
+                name: error?.name,
+            }));
+            console.error('❌ [MISSION] Full error object:', error);
+            const isPermission = error?.code === 'permission-denied' || error?.message?.includes('permission') || error?.message?.includes('insufficient');
+            Alert.alert(
+                isPermission ? 'Permission Error' : 'Verification Error',
+                isPermission
+                    ? 'Could not save to room. Deploy Firestore rules: firebase deploy --only firestore:rules'
+                    : 'Could not verify your photo. Please try again.'
+            );
         }
         setSubmitting(false);
     };
 
     const closeModal = () => {
-        if (showResult && !isCorrect) { setShowResult(false); setSelectedAnswer(null); return; }
-        setSelectedAnswer(null); setShowResult(false); setQuizAttempts(0); setEarnedStars(0);
+        if (showResult && !isCorrect) { setShowResult(false); return; }
+        setShowResult(false); setEarnedStars(0);
         setGeneratedPhotoMission(null); setPhotoMissionLoading(false);
         setCapturedBase64(null);
         onClose();
@@ -180,52 +155,18 @@ export default function MissionChallengeModal({
                 <View style={styles.sheet}>
                     {!showResult && (
                         <>
-                            <View style={[styles.header, { backgroundColor: theme.light }]}>
-                                <View style={[styles.iconCircle, { backgroundColor: theme.main }]}>
-                                    <Text style={styles.iconEmoji}>{mission.type === 'photo' ? '📷' : '📝'}</Text>
-                                </View>
-                                <Text style={styles.title}>{displayMission.title}</Text>
-                            </View>
-                            <Text style={styles.instruction}>{displayMission.instruction}</Text>
-
-                            {mission.type === 'quiz' && mission.question && (
-                                <View style={styles.quizArea}>
-                                    <Text style={styles.quizQ}>{mission.question}</Text>
-                                    {mission.options?.map((opt, i) => (
-                                        <TouchableOpacity
-                                            key={i}
-                                            style={[styles.quizOpt, selectedAnswer === i && styles.quizOptSel, eliminatedOptions.includes(i) && { opacity: 0.3 }]}
-                                            onPress={() => setSelectedAnswer(i)}
-                                            disabled={eliminatedOptions.includes(i)}
-                                        >
-                                            <View style={[styles.radioOuter, selectedAnswer === i && { borderColor: theme.main }]}>
-                                                {selectedAnswer === i && <View style={[styles.radioInner, { backgroundColor: theme.main }]} />}
-                                            </View>
-                                            <Text style={[styles.quizOptText, selectedAnswer === i && { color: '#FFF' }]}>{opt}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                    <View style={styles.powerUpRow}>
-                                        <TouchableOpacity style={[styles.powerUpBtn, hintUsed && styles.powerUpUsed]} onPress={useQuizHint} disabled={hintUsed}>
-                                            <Text style={styles.powerUpEmoji}>💡</Text><Text style={styles.powerUpLabel}>Hint</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={[styles.powerUpBtn, starShieldActive && styles.powerUpUsed]} onPress={useStarShield} disabled={starShieldActive}>
-                                            <Text style={styles.powerUpEmoji}>🛡️</Text><Text style={styles.powerUpLabel}>Shield</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity style={[styles.powerUpBtn, scoreBoosterActive && styles.powerUpUsed]} onPress={useScoreBooster} disabled={scoreBoosterActive}>
-                                            <Text style={styles.powerUpEmoji}>⚡</Text><Text style={styles.powerUpLabel}>Boost</Text>
-                                        </TouchableOpacity>
+                            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent} showsVerticalScrollIndicator={false}>
+                                <View style={[styles.header, { backgroundColor: theme.light }]}>
+                                    <View style={[styles.iconCircle, { backgroundColor: theme.main }]}>
+                                        <Text style={styles.iconEmoji}>📷</Text>
                                     </View>
-                                    <TouchableOpacity
-                                        style={[styles.actionBtn, { backgroundColor: selectedAnswer !== null ? ACTIVE_COLOR : 'rgba(255,255,255,0.1)' }]}
-                                        onPress={handleQuizSubmit}
-                                        disabled={selectedAnswer === null || submitting}
-                                    >
-                                        {submitting ? <ActivityIndicator color="#1A1D2E" /> : <Text style={styles.actionBtnText}>CHECK</Text>}
-                                    </TouchableOpacity>
+                                    <Text style={styles.title}>{displayMission.title}</Text>
                                 </View>
-                            )}
+                                {singlePlayer && (displayMission.flavor || mission.flavor) && (
+                                    <Text style={styles.flavorText}>{(displayMission.flavor || mission.flavor)}</Text>
+                                )}
+                                <Text style={styles.instruction}>{displayMission.instruction}</Text>
 
-                            {mission.type === 'photo' && (
                                 <View style={styles.photoArea}>
                                     {photoMissionLoading ? (
                                         <View style={styles.photoTarget}>
@@ -282,7 +223,7 @@ export default function MissionChallengeModal({
                                         </>
                                     )}
                                 </View>
-                            )}
+                            </ScrollView>
 
                             <TouchableOpacity style={styles.cancelArea} onPress={closeModal}><Text style={styles.cancelText}>Cancel</Text></TouchableOpacity>
                         </>
@@ -309,26 +250,22 @@ export default function MissionChallengeModal({
 
 const styles = StyleSheet.create({
     overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
-    sheet: { backgroundColor: '#1A1D2E', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, maxHeight: '85%' },
+    sheet: { backgroundColor: '#1A1D2E', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, maxHeight: '85%', height: '85%', flexDirection: 'column' },
+    sheetScroll: { flex: 1 },
+    sheetScrollContent: { paddingBottom: 8 },
     header: { alignItems: 'center', padding: 22, borderRadius: 20, marginBottom: 18, gap: 10 },
     iconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
     iconEmoji: { fontSize: 28 },
     title: { fontSize: 22, fontWeight: '900', color: '#FFF', textAlign: 'center' },
+    flavorText: { fontSize: 13, color: 'rgba(255,193,7,0.85)', fontStyle: 'italic', lineHeight: 20, textAlign: 'center', marginBottom: 14 },
     instruction: { fontSize: 15, color: 'rgba(255,255,255,0.65)', lineHeight: 22, textAlign: 'center', marginBottom: 22 },
-    quizArea: { gap: 10 },
-    quizQ: { fontSize: 17, fontWeight: '700', color: '#FFF', lineHeight: 24, marginBottom: 8 },
-    quizOpt: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, padding: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.08)' },
-    quizOptSel: { backgroundColor: 'rgba(255,255,255,0.1)' },
-    radioOuter: { width: 24, height: 24, borderRadius: 12, borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
-    radioInner: { width: 12, height: 12, borderRadius: 6 },
-    quizOptText: { color: 'rgba(255,255,255,0.7)', fontSize: 15, flex: 1 },
     photoArea: { gap: 18, alignItems: 'center' },
     photoTarget: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, padding: 16, width: '100%' },
     photoTargetText: { color: 'rgba(255,255,255,0.6)', fontSize: 15, textAlign: 'center' },
     actionBtn: { borderRadius: 20, paddingVertical: 18, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
     actionBtnText: { color: '#1A1D2E', fontSize: 18, fontWeight: '900' },
-    cancelArea: { paddingVertical: 16, alignItems: 'center', marginTop: 8 },
-    cancelText: { color: 'rgba(255,255,255,0.45)', fontSize: 15, fontWeight: '700' },
+    cancelArea: { paddingVertical: 16, alignItems: 'center', marginTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
+    cancelText: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '700' },
     resultArea: { alignItems: 'center', gap: 14, paddingVertical: 16 },
     resultEmoji: { fontSize: 72 },
     resultTitle: { fontSize: 30, fontWeight: '900' },

@@ -17,8 +17,8 @@ import {
 
 // ─── GREENWOOD: 15 tiles (rounds) on top of this territory ─────────────────────
 const GREENWOOD_MISSIONS: Mission[] = [
-    { id: 'gw0', type: 'photo', title: 'Litter or Dump', instruction: 'If you see litter, an open dump, or waste left where it shouldn’t be, take a photo.', sdgType: 'SDG 15', targetObject: 'litter or open dump', lesson: 'Waste on land harms wildlife and soil. Seeing it is the first step to caring and acting.', completed: false, stars: 0 },
-    { id: 'gw1', type: 'photo', title: 'Waste in Nature', instruction: 'Notice waste or rubbish in a natural or outdoor space. Photograph it to raise awareness.', sdgType: 'SDG 15', targetObject: 'waste in nature', lesson: 'When waste ends up in nature, it affects plants, animals, and water. Awareness matters.', completed: false, stars: 0 },
+    { id: 'gw0', type: 'photo', title: 'Litter or Dump', instruction: 'If you see litter, an open dump, or waste left where it shouldn’t be, take a photo.', sdgType: 'SDG 15', targetObject: 'litter or open dump', lesson: 'Waste on land harms wildlife and soil. Seeing it is the first step to caring and acting.', flavor: 'The ancient forest has awakened. Its caretakers have grown weary — show them you see what needs to be healed.', completed: false, stars: 0 },
+    { id: 'gw1', type: 'photo', title: 'Waste in Nature', instruction: 'Notice waste or rubbish in a natural or outdoor space. Photograph it to raise awareness.', sdgType: 'SDG 15', targetObject: 'waste in nature', lesson: 'When waste ends up in nature, it affects plants, animals, and water. Awareness matters.', flavor: 'Greenwood remembers every footprint. What you notice here echoes through the roots.', completed: false, stars: 0 },
     { id: 'gw2', type: 'photo', title: 'Polluted Spot', instruction: 'Find a place where the land or greenery is damaged or polluted. Take a photo.', sdgType: 'SDG 15', targetObject: 'damaged or polluted land', lesson: 'Damaged land and pollution remind us why protecting nature is important.', completed: false, stars: 0 },
     { id: 'gw3', type: 'photo', title: 'Trash in a Green Space', instruction: 'Find trash or waste in a park, path, or green area. Take a photo.', sdgType: 'SDG 15', targetObject: 'trash in green space', lesson: 'Waste in nature hurts wildlife and ecosystems. Seeing it builds care.', completed: false, stars: 0 },
     { id: 'gw4', type: 'photo', title: 'Single-Use Left Behind', instruction: 'Notice single-use items discarded where they shouldn’t be. Photograph them.', sdgType: 'SDG 15', targetObject: 'discarded single-use items', lesson: 'Single-use waste often ends up in nature. Awareness can reduce it.', completed: false, stars: 0 },
@@ -36,7 +36,7 @@ const GREENWOOD_MISSIONS: Mission[] = [
 
 // ─── AQUA BAY: 15 tiles (water / SDG 13 themed) ─────────────────────────────────────
 const AQUA_BAY_MISSIONS: Mission[] = [
-    { id: 'ab0', type: 'photo', title: 'Water Leak', instruction: 'If you see a leak — dripping tap, pipe, or water running where it shouldn\'t — take a photo.', sdgType: 'SDG 13', targetObject: 'water leak or wastage', lesson: 'Leaks waste water and energy. Noticing them helps us value and protect water.', completed: false, stars: 0 },
+    { id: 'ab0', type: 'photo', title: 'Water Leak', instruction: 'If you see a leak — dripping tap, pipe, or water running where it shouldn\'t — take a photo.', sdgType: 'SDG 13', targetObject: 'water leak or wastage', lesson: 'Leaks waste water and energy. Noticing them helps us value and protect water.', flavor: 'The waters of Aqua Bay have grown restless. Pollution creeps in unseen — become the eyes that notice.', completed: false, stars: 0 },
     { id: 'ab1', type: 'photo', title: 'Water Wastage', instruction: 'Notice water being wasted — overflowing, left running, or spilled. Photograph it.', sdgType: 'SDG 13', targetObject: 'water wastage', lesson: 'Water is precious. Being aware of wastage is the first step to using it wisely.', completed: false, stars: 0 },
     { id: 'ab2', type: 'photo', title: 'Dirty or Polluted Water', instruction: 'If you see dirty, polluted, or contaminated water (puddle, drain, canal), take a photo.', sdgType: 'SDG 13', targetObject: 'polluted or dirty water', lesson: 'Polluted water harms health and nature. Awareness can drive change.', completed: false, stars: 0 },
     { id: 'ab3', type: 'photo', title: 'Tap Left Running', instruction: 'Find a tap or faucet left running when not in use. Take a photo.', sdgType: 'SDG 13', targetObject: 'tap or faucet left running', lesson: 'Running taps waste clean water. Small habits add up.', completed: false, stars: 0 },
@@ -55,7 +55,7 @@ const AQUA_BAY_MISSIONS: Mission[] = [
 
 // ─── SOLAR PEAK: 15 tiles (energy / SDG 13 themed) ────────────────────────────
 const SOLAR_PEAK_MISSIONS: Mission[] = [
-    { id: 'sp0', type: 'photo', title: 'Lights On, Nobody Home', instruction: 'Find a light or screen left on in an empty room or space. Take a photo.', sdgType: 'SDG 13', targetObject: 'light or screen on in empty space', lesson: 'Lights and devices left on waste energy. Noticing it builds better habits.', completed: false, stars: 0 },
+    { id: 'sp0', type: 'photo', title: 'Lights On, Nobody Home', instruction: 'Find a light or screen left on in an empty room or space. Take a photo.', sdgType: 'SDG 13', targetObject: 'light or screen on in empty space', lesson: 'Lights and devices left on waste energy. Noticing it builds better habits.', flavor: 'Solar Peak holds the balance between light and shadow. Every watt wasted dims the path forward.', completed: false, stars: 0 },
     { id: 'sp1', type: 'photo', title: 'Plugged In, Not Used', instruction: 'Find something plugged in but not being used. Photograph it.', sdgType: 'SDG 13', targetObject: 'plugged but unused device', lesson: 'Standby power adds up. Awareness helps us switch off.', completed: false, stars: 0 },
     { id: 'sp2', type: 'photo', title: 'Obvious Energy Waste', instruction: 'Notice something clearly wasting energy — AC with open door, etc. Take a photo.', sdgType: 'SDG 13', targetObject: 'obvious energy waste', lesson: 'Small daily waste adds up. Seeing it reminds us to do better.', completed: false, stars: 0 },
     { id: 'sp3', type: 'photo', title: 'Charger Without Device', instruction: 'Find a charger plugged in with no device attached. Photograph it.', sdgType: 'SDG 13', targetObject: 'charger plugged in without device', lesson: 'Phantom load from idle chargers wastes electricity every day.', completed: false, stars: 0 },
@@ -74,7 +74,7 @@ const SOLAR_PEAK_MISSIONS: Mission[] = [
 
 // ─── URBAN CORE: 15 tiles (sustainable cities / SDG 11 themed) ─────────────────
 const URBAN_CORE_MISSIONS: Mission[] = [
-    { id: 'uc0', type: 'photo', title: 'Open Dump or Overflowing Bin', instruction: 'If you see an open dump, overflowing bin, or waste not properly contained, take a photo.', sdgType: 'SDG 11', targetObject: 'open dump or overflowing waste', lesson: 'Improper waste affects health and the environment. Awareness leads to better solutions.', completed: false, stars: 0 },
+    { id: 'uc0', type: 'photo', title: 'Open Dump or Overflowing Bin', instruction: 'If you see an open dump, overflowing bin, or waste not properly contained, take a photo.', sdgType: 'SDG 11', targetObject: 'open dump or overflowing waste', lesson: 'Improper waste affects health and the environment. Awareness leads to better solutions.', flavor: 'Urban Core hides its wounds beneath concrete. The city needs guardians who look closer.', completed: false, stars: 0 },
     { id: 'uc1', type: 'photo', title: 'Waste in the Street', instruction: 'Notice rubbish or waste left on the street, pavement, or public space. Photograph it.', sdgType: 'SDG 11', targetObject: 'waste in street or public space', lesson: 'Street waste harms cities and nature. Noticing it is the first step to change.', completed: false, stars: 0 },
     { id: 'uc2', type: 'photo', title: 'Broken Infrastructure', instruction: 'Find broken bins, damaged recycling points, or infrastructure not working as it should. Take a photo.', sdgType: 'SDG 11', targetObject: 'broken or misused waste infrastructure', lesson: 'When bins and recycling don\'t work, waste ends up in the wrong place.', completed: false, stars: 0 },
     { id: 'uc3', type: 'photo', title: 'Blocked Sidewalk', instruction: 'Find a sidewalk or walkway blocked by parked vehicles, construction, or debris. Photograph it.', sdgType: 'SDG 11', targetObject: 'blocked sidewalk or walkway', lesson: 'Accessible walkways make cities safer and more inclusive for everyone.', completed: false, stars: 0 },
@@ -93,7 +93,7 @@ const URBAN_CORE_MISSIONS: Mission[] = [
 
 // ─── WILD HAVEN: 15 tiles (life on land / SDG 15 themed) ──────────────────────
 const WILD_HAVEN_MISSIONS: Mission[] = [
-    { id: 'wh0', type: 'photo', title: 'Trash Where It Doesn\'t Belong', instruction: 'Find trash or waste in a place it shouldn\'t be — park, path, or green area. Take a photo.', sdgType: 'SDG 15', targetObject: 'trash in wrong place', lesson: 'Waste in nature hurts wildlife and ecosystems. Seeing it builds care.', completed: false, stars: 0 },
+    { id: 'wh0', type: 'photo', title: 'Trash Where It Doesn\'t Belong', instruction: 'Find trash or waste in a place it shouldn\'t be — park, path, or green area. Take a photo.', sdgType: 'SDG 15', targetObject: 'trash in wrong place', lesson: 'Waste in nature hurts wildlife and ecosystems. Seeing it builds care.', flavor: 'Wild Haven is the last refuge. Its creatures have no voice — you must be their witness.', completed: false, stars: 0 },
     { id: 'wh1', type: 'photo', title: 'Single-Use Left Behind', instruction: 'Notice single-use items discarded where they shouldn\'t be. Photograph them.', sdgType: 'SDG 15', targetObject: 'discarded single-use items', lesson: 'Single-use waste often ends up in nature. Awareness can reduce it.', completed: false, stars: 0 },
     { id: 'wh2', type: 'photo', title: 'Something Harming the Environment', instruction: 'Find something in your surroundings that clearly harms the environment. Take a photo.', sdgType: 'SDG 15', targetObject: 'something harming the environment', lesson: 'Awareness of what harms our planet is the first step to protecting it.', completed: false, stars: 0 },
     { id: 'wh3', type: 'photo', title: 'Animal Habitat Disturbance', instruction: 'Spot an area where animal habitats seem disturbed or damaged. Photograph it.', sdgType: 'SDG 15', targetObject: 'disturbed animal habitat', lesson: 'Wildlife needs safe habitats. Noticing disturbances helps protect them.', completed: false, stars: 0 },
@@ -288,7 +288,7 @@ export async function recordRoomGameResult(uid: string, won: boolean): Promise<s
     return newlyUnlocked;
 }
 
-/** Complete a mission and save to Firebase. In room mode, also claims territory in room when all missions done. */
+/** Complete a mission and save to Firebase. In room mode, claims in room. Single-player: no shared claims. */
 export async function completeMission(
     uid: string,
     game: GameState,
@@ -297,6 +297,7 @@ export async function completeMission(
     stars: number,
     boosterActive: boolean = false,
     roomCode?: string,
+    singlePlayer: boolean = false,
 ): Promise<GameState> {
     const territory = game.territories[territoryIndex];
     const mission = territory.missions[missionIndex];
@@ -313,11 +314,19 @@ export async function completeMission(
         territory.status = 'in_progress';
     }
 
-    // Room mode: claim in room doc only (isolated). Normal play: claim globally.
-    if (roomCode) {
-        try { await claimMissionInRoom(roomCode, uid, territoryIndex, missionIndex, allDone); } catch (e) { console.error('claimMissionInRoom', e); }
-    } else {
-        try { await claimMissionGlobally(uid, territoryIndex, missionIndex, allDone); } catch (e) { console.error('claimMissionGlobally', e); }
+    // Single-player: no shared claims (progress is local only). Room: claim in room. Normal: claim globally.
+    if (!singlePlayer) {
+        if (roomCode) {
+            try {
+                await claimMissionInRoom(roomCode, uid, territoryIndex, missionIndex, allDone);
+            } catch (e: any) {
+                console.error('❌ [GAME] claimMissionInRoom error:', JSON.stringify({ code: e?.code, message: e?.message }));
+                console.error('❌ [GAME] claimMissionInRoom full error:', e);
+                throw e;
+            }
+        } else {
+            try { await claimMissionGlobally(uid, territoryIndex, missionIndex, allDone); } catch (e) { console.error('claimMissionGlobally', e); }
+        }
     }
 
     // Update score + XP
@@ -357,8 +366,8 @@ export async function resetGame(uid: string): Promise<GameState> {
 
     // Also reset the user's persistent total points (if user doc exists)
     try {
-        const userRef = doc(db, 'users', `user_${uid}`);
-        await updateDoc(userRef, { totalPoints: 0 });
+    const userRef = doc(db, 'users', `user_${uid}`);
+    await updateDoc(userRef, { totalPoints: 0 });
     } catch {
         // User profile doc may not exist yet; reset still succeeds
     }
@@ -517,6 +526,7 @@ export function subscribeToRoom(code: string, onUpdate: (room: GameRoom) => void
         onUpdate(snap.data() as GameRoom);
     }, (error) => {
         console.error('❌ [GAME] Room listener error:', error.code, error.message);
+        console.error('❌ [GAME] Room full error:', JSON.stringify({ code: error?.code, message: error?.message }));
     });
 }
 
@@ -527,13 +537,14 @@ export async function startGame(roomCode: string, timerMinutes: number = 10): Pr
     if (!snap.exists()) throw new Error('Room not found');
     const room = snap.data() as GameRoom;
     if (room.status !== 'waiting') throw new Error('Game already started');
-    await updateDoc(ref, { status: 'playing', timerMinutes, startedAt: Date.now() });
+    const code = roomCode.toUpperCase();
+    const roomGame: RoomGame = { roomCode: code, territoryClaims: {}, missionClaims: {} };
+    await setDoc(doc(db, 'roomGames', code), roomGame, { merge: false });
     for (const player of room.players) {
         const game = createNewGame();
-        await setDoc(doc(db, 'games', player.uid), game);
+        await setDoc(doc(db, 'games', player.uid), game, { merge: false });
     }
-    const roomGame: RoomGame = { roomCode: roomCode.toUpperCase(), territoryClaims: {}, missionClaims: {} };
-    await setDoc(doc(db, 'roomGames', roomCode.toUpperCase()), roomGame);
+    await updateDoc(ref, { status: 'playing', timerMinutes, startedAt: Date.now() });
 }
 
 /** Subscribe to shared room game (territory claims). */
@@ -546,6 +557,7 @@ export function subscribeToRoomGame(roomCode: string, onUpdate: (game: RoomGame)
         onUpdate(snap.data() as RoomGame);
     }, (error) => {
         console.error('❌ [GAME] RoomGame listener error:', error.code, error.message);
+        console.error('❌ [GAME] RoomGame full error:', JSON.stringify({ code: error?.code, message: error?.message, name: error?.name }));
     });
 }
 

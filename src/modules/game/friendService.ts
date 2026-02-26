@@ -8,7 +8,7 @@
  */
 import {
     doc, setDoc, getDoc, updateDoc, deleteDoc,
-    collection, query, where, getDocs, onSnapshot, writeBatch,
+    collection, query, where, getDocs, onSnapshot, writeBatch, limit,
 } from 'firebase/firestore';
 import { db } from '../../config/firebase/config';
 
@@ -201,26 +201,54 @@ export async function getFriendsList(myUid: string): Promise<FriendProfile[]> {
     return profiles;
 }
 
-/** Search users by display name (simple prefix match) */
+/** Cached user list for search (refreshed once per session or when stale) */
+let _cachedUsers: FriendProfile[] = [];
+let _cacheTimestamp = 0;
+const CACHE_TTL = 60_000; // 1 minute
+
+async function getAllUsers(): Promise<FriendProfile[]> {
+    if (_cachedUsers.length > 0 && Date.now() - _cacheTimestamp < CACHE_TTL) {
+        return _cachedUsers;
+    }
+
+    const seen = new Map<string, FriendProfile>();
+
+    try {
+        const usersSnap = await getDocs(collection(db, 'users'));
+        usersSnap.docs.forEach(d => {
+            const uid = d.id.replace('user_', '');
+            const name = d.data().displayName || 'Player';
+            seen.set(uid, { uid, displayName: name });
+        });
+    } catch {
+        // Users collection may be restricted by Firestore rules; leaderboard fallback below
+    }
+
+    try {
+        const lbSnap = await getDocs(collection(db, 'leaderboard'));
+        lbSnap.docs.forEach(d => {
+            const uid = d.id;
+            if (!seen.has(uid)) {
+                const name = d.data().displayName || 'Player';
+                seen.set(uid, { uid, displayName: name });
+            }
+        });
+    } catch {}
+
+    _cachedUsers = Array.from(seen.values());
+    _cacheTimestamp = Date.now();
+    return _cachedUsers;
+}
+
+/** Search users by display name (case-insensitive, substring match) */
 export async function searchUsers(searchTerm: string, myUid: string): Promise<FriendProfile[]> {
     if (!searchTerm.trim()) return [];
 
-    // Firestore doesn't support LIKE queries, so we use range query on displayName
-    const term = searchTerm.trim();
-    const end = term.slice(0, -1) + String.fromCharCode(term.charCodeAt(term.length - 1) + 1);
+    const term = searchTerm.trim().toLowerCase();
+    const allUsers = await getAllUsers();
 
-    const q = query(
-        collection(db, 'users'),
-        where('displayName', '>=', term),
-        where('displayName', '<', end),
-    );
-    const snap = await getDocs(q);
-    return snap.docs
-        .map(d => ({
-            uid: d.id.replace('user_', ''),
-            displayName: d.data().displayName || 'Player',
-        }))
-        .filter(p => p.uid !== myUid)
+    return allUsers
+        .filter(u => u.uid !== myUid && u.displayName.toLowerCase().includes(term))
         .slice(0, 20);
 }
 

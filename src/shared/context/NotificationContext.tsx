@@ -152,7 +152,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
             await joinRoom(notif.roomInvite.roomCode, user.uid, user.displayName || 'Player');
             await dismissRoomInvite(notif.roomInvite.id);
             dismissToast(notif.id);
-            router.push(ROUTES.ROOM);
+            router.push(`${ROUTES.ROOM}?code=${encodeURIComponent(notif.roomInvite.roomCode)}`);
         } catch (e: any) {
             console.error('Join room from notification failed:', e);
         }

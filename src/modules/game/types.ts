@@ -5,8 +5,8 @@
 /** SDG-based territory categories */
 export type SDGType = 'SDG 11' | 'SDG 13' | 'SDG 15';
 
-/** Challenge type per mission */
-export type MissionType = 'quiz' | 'photo';
+/** Challenge type per mission — all missions are snap/photo-based */
+export type MissionType = 'photo';
 
 /** A single mission within a territory */
 export interface Mission {
@@ -17,10 +17,8 @@ export interface Mission {
     sdgType: SDGType;
     targetObject: string;
     lesson: string;
-    /** Quiz-specific fields */
-    question?: string;
-    options?: string[];
-    correctAnswer?: number;
+    /** Optional story flavor — lore line shown in single-player */
+    flavor?: string;
     /** State */
     completed: boolean;
     stars: number; // 0-3
@@ -130,8 +128,10 @@ export interface PlayerInRoom {
     avatarUrl?: string;
 }
 
-/** Timer options the host can choose (minutes) */
-export const ROOM_TIMER_OPTIONS = [5, 10, 15, 20, 30] as const;
+/** 10 seconds in minutes — for quick testing (winner display) */
+export const ROOM_TIMER_10_SEC = 10 / 60;
+/** Timer options the host can choose (minutes, or 10 sec for testing) */
+export const ROOM_TIMER_OPTIONS = [ROOM_TIMER_10_SEC, 5, 10, 15, 20, 30] as const;
 
 /** Multiplayer game room (lobby) */
 export interface GameRoom {
@@ -243,16 +243,8 @@ export interface ShopItem {
     effect: string;
 }
 
-/** Available shop items */
+/** Available shop items — all for snap/photo missions */
 export const SHOP_ITEMS: ShopItem[] = [
-    {
-        id: 'quiz_hint',
-        name: 'Quiz Hint',
-        emoji: '💡',
-        description: 'Eliminates 2 wrong answers in a quiz mission, making it easier to pick the right one.',
-        price: 30,
-        effect: 'Removes 2 incorrect quiz options',
-    },
     {
         id: 'photo_clue',
         name: 'Photo Clue',
@@ -273,8 +265,8 @@ export const SHOP_ITEMS: ShopItem[] = [
         id: 'star_shield',
         name: 'Star Shield',
         emoji: '🛡️',
-        description: 'Protects your star rating — wrong quiz answers won\'t count against you for one mission.',
+        description: 'Protects your star rating — one failed verification won\'t count against you.',
         price: 40,
-        effect: 'Next wrong answer is free',
+        effect: 'One free retry on verification',
     },
 ];

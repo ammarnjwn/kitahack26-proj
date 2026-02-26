@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, ScrollView,
     StyleSheet, Platform, Alert, ActivityIndicator,
@@ -48,14 +48,35 @@ export default function FriendsScreen() {
         return () => unsub();
     }, [user?.uid]);
 
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [searchLoading, setSearchLoading] = useState(false);
+
+    // Auto-search with debounce as user types
+    useEffect(() => {
+        if (!user?.uid || !searchTerm.trim()) {
+            setSearchResults([]);
+            return;
+        }
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = setTimeout(async () => {
+            setSearchLoading(true);
+            try {
+                const results = await searchUsers(searchTerm.trim(), user.uid);
+                setSearchResults(results);
+            } catch {}
+            setSearchLoading(false);
+        }, 400);
+        return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    }, [searchTerm, user?.uid]);
+
     const handleSearch = async () => {
         if (!user?.uid || !searchTerm.trim()) return;
-        setLoading(true);
+        setSearchLoading(true);
         try {
             const results = await searchUsers(searchTerm.trim(), user.uid);
             setSearchResults(results);
         } catch {}
-        setLoading(false);
+        setSearchLoading(false);
     };
 
     const handleSendRequest = async (toUid: string, toName: string) => {
@@ -237,31 +258,34 @@ export default function FriendsScreen() {
                             <View style={styles.searchRow}>
                                 <TextInput
                                     style={styles.searchInput}
-                                    placeholder="Search by display name..."
+                                    placeholder="Type a name to search..."
                                     placeholderTextColor="rgba(255,255,255,0.3)"
                                     value={searchTerm}
                                     onChangeText={setSearchTerm}
                                     onSubmitEditing={handleSearch}
                                     returnKeyType="search"
+                                    autoCapitalize="none"
+                                    autoCorrect={false}
                                 />
-                                <TouchableOpacity
-                                    style={[styles.searchBtn, !searchTerm.trim() && { opacity: 0.4 }]}
-                                    onPress={handleSearch}
-                                    disabled={!searchTerm.trim() || loading}
-                                >
-                                    {loading ? (
-                                        <ActivityIndicator size="small" color="#fff" />
-                                    ) : (
-                                        <Text style={styles.searchBtnText}>Search</Text>
-                                    )}
-                                </TouchableOpacity>
+                                {searchLoading && (
+                                    <View style={styles.searchSpinner}>
+                                        <ActivityIndicator size="small" color="#3B82F6" />
+                                    </View>
+                                )}
                             </View>
 
-                            {searchResults.length === 0 && searchTerm.trim() && !loading && (
+                            {searchResults.length === 0 && searchTerm.trim() && !searchLoading && (
                                 <View style={styles.emptyState}>
                                     <Text style={styles.emptyIcon}>🔍</Text>
                                     <Text style={styles.emptyTitle}>No users found</Text>
-                                    <Text style={styles.emptyDesc}>Try a different name</Text>
+                                    <Text style={styles.emptyDesc}>Try a different name or spelling</Text>
+                                </View>
+                            )}
+                            {!searchTerm.trim() && (
+                                <View style={styles.emptyState}>
+                                    <Text style={styles.emptyIcon}>✨</Text>
+                                    <Text style={styles.emptyTitle}>Search for players</Text>
+                                    <Text style={styles.emptyDesc}>Start typing a name and suggestions will appear automatically</Text>
                                 </View>
                             )}
 
@@ -406,18 +430,16 @@ const styles = StyleSheet.create({
     friendedText: { color: '#10B981', fontSize: 12, fontWeight: '700' },
 
     // Search
-    searchRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
     searchInput: {
         flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
         borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16,
         fontSize: 14, color: '#fff',
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
     },
-    searchBtn: {
-        backgroundColor: '#3B82F6',
-        borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center',
+    searchSpinner: {
+        position: 'absolute', right: 14, top: 12,
     },
-    searchBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
     // Empty
     emptyState: { alignItems: 'center', paddingVertical: 40 },

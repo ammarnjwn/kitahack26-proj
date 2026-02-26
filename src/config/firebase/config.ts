@@ -5,10 +5,12 @@ import {
   getAuth, 
   initializeAuth, 
   getReactNativePersistence,
+  browserLocalPersistence,
   Auth 
 } from 'firebase/auth';
 import { getFirestore, Firestore } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { Platform } from 'react-native';
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
@@ -21,13 +23,24 @@ const firebaseConfig = {
   measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-// Initialize Firebase
 const app: FirebaseApp = initializeApp(firebaseConfig);
 
-// Export Firebase services with proper React Native persistence
-export const auth: Auth = initializeAuth(app, {
-  persistence: getReactNativePersistence(ReactNativeAsyncStorage)
-});
+let auth: Auth;
+try {
+  if (Platform.OS === 'web' || typeof getReactNativePersistence !== 'function') {
+    auth = initializeAuth(app, {
+      persistence: browserLocalPersistence,
+    });
+  } else {
+    auth = initializeAuth(app, {
+      persistence: getReactNativePersistence(ReactNativeAsyncStorage),
+    });
+  }
+} catch {
+  auth = getAuth(app);
+}
+
+export { auth };
 
 console.log("🔥 [FIREBASE] Firebase initialized with Auth persistence");
 

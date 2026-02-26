@@ -62,14 +62,29 @@ async function resetAllScores() {
   }
   console.log(`Games: deleted ${gamesSnap.size} game documents.`);
 
-  // 3) Room games: clear territory claims so rooms start fresh
+  // 3) World state: clear all territory/mission claims (conquered tiles on the map)
+  const worldRef = db.doc('world/global');
+  const worldSnap = await worldRef.get();
+  if (worldSnap.exists) {
+    await worldRef.set({
+      territoryClaims: {},
+      missionClaims: {},
+      playerColors: {},
+      playerNames: {},
+    }, { merge: true });
+    console.log('World: cleared all territory and mission claims.');
+  } else {
+    console.log('World: no global state document found (ok).');
+  }
+
+  // 4) Room games: clear territory and mission claims so rooms start fresh
   const roomGamesSnap = await db.collection('roomGames').get();
   for (const doc of roomGamesSnap.docs) {
-    await doc.ref.update({ territoryClaims: {} });
+    await doc.ref.update({ territoryClaims: {}, missionClaims: {} });
   }
-  console.log(`Room games: cleared territory claims in ${roomGamesSnap.size} rooms.`);
+  console.log(`Room games: cleared claims in ${roomGamesSnap.size} rooms.`);
 
-  // 4) Optional: zero out users totalPoints (if you use users/user_${uid})
+  // 5) Optional: zero out users totalPoints (if you use users/user_${uid})
   for (const uid of uids) {
     const userRef = db.doc(`users/user_${uid}`);
     const snap = await userRef.get();

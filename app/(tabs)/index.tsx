@@ -148,7 +148,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               className="bg-white/[0.06] p-4 rounded-2xl mb-3.5 border border-white/10"
               style={{ width: cardWidth }}
-              onPress={() => router.push(ROUTES.GAME_SETUP)}
+              onPress={() => router.push(ROUTES.STORY)}
             >
               <View className="w-12 h-12 rounded-[14px] bg-primary/20 items-center justify-center mb-3.5">
                 <Text className="text-2xl">🚀</Text>

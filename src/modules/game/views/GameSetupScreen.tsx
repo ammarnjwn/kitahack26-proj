@@ -6,10 +6,10 @@ import {
     View, Text, TextInput, TouchableOpacity, ScrollView, Modal,
     StyleSheet, ActivityIndicator, Alert, Platform, Image,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../modules/auth';
 import { createRoom, joinRoom, subscribeToRoom, startGame, updatePlayerAvatar } from '../gameService';
-import { GameRoom, ROOM_TIMER_OPTIONS } from '../types';
+import { GameRoom, ROOM_TIMER_OPTIONS, ROOM_TIMER_10_SEC } from '../types';
 import { useRoom } from '../context/RoomContext';
 import { generateAvatarImage } from '../../../shared/services/ai';
 import { getFriendsList, sendRoomInvite, FriendProfile } from '../friendService';
@@ -19,6 +19,7 @@ import { ScreenBackground } from '../../../shared/ScreenBackground';
 export default function GameSetupScreen() {
     const { user } = useAuth();
     const { setRoomCode: setGlobalRoomCode, setRoom: setGlobalRoom } = useRoom();
+    const params = useLocalSearchParams<{ code?: string }>();
     const [mode, setMode] = useState<'menu' | 'create' | 'join' | 'lobby'>('menu');
     const [roomCode, setRoomCode] = useState('');
     const [inputCode, setInputCode] = useState('');
@@ -59,6 +60,15 @@ export default function GameSetupScreen() {
         loadFriends();
         setShowInviteModal(true);
     };
+
+    // When arriving via invite (params.code), go straight to lobby
+    useEffect(() => {
+        const code = typeof params.code === 'string' ? params.code.trim().toUpperCase() : '';
+        if (code && code.length >= 6) {
+            setRoomCode(code);
+            setMode('lobby');
+        }
+    }, [params.code]);
 
     // Subscribe to room updates when in lobby
     useEffect(() => {
@@ -112,6 +122,8 @@ export default function GameSetupScreen() {
             setGlobalRoom({ ...room, timerMinutes, startedAt: Date.now() });
             router.replace('/game-setup');
         } catch (e: any) {
+            console.error('❌ [GAME] startGame error:', JSON.stringify({ code: e?.code, message: e?.message }));
+            console.error('❌ [GAME] startGame full error:', e);
             Alert.alert('Error', e.message);
         }
         setLoading(false);
@@ -199,7 +211,11 @@ export default function GameSetupScreen() {
                 )}
 
                 {(mode === 'lobby' || mode === 'create') && room && (
-                    <View style={styles.menuContent}>
+                    <ScrollView
+                        style={styles.lobbyScroll}
+                        contentContainerStyle={styles.lobbyScrollContent}
+                        showsVerticalScrollIndicator={false}
+                    >
                         <Text style={styles.bigEmoji}>👥</Text>
                         <Text style={styles.title}>Game Lobby</Text>
 
@@ -293,23 +309,27 @@ export default function GameSetupScreen() {
                             <View style={styles.timerSection}>
                                 <Text style={styles.timerLabel}>⏱ Game Duration</Text>
                                 <View style={styles.timerRow}>
-                                    {ROOM_TIMER_OPTIONS.map((mins) => (
-                                        <TouchableOpacity
-                                            key={mins}
-                                            style={[
-                                                styles.timerChip,
-                                                timerMinutes === mins && styles.timerChipActive,
-                                            ]}
-                                            onPress={() => setTimerMinutes(mins)}
-                                        >
-                                            <Text style={[
-                                                styles.timerChipText,
-                                                timerMinutes === mins && styles.timerChipTextActive,
-                                            ]}>
-                                                {mins}m
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ))}
+                                    {ROOM_TIMER_OPTIONS.map((mins) => {
+                                        const is10Sec = mins === ROOM_TIMER_10_SEC;
+                                        const label = is10Sec ? '10 sec' : `${mins}m`;
+                                        return (
+                                            <TouchableOpacity
+                                                key={is10Sec ? '10sec' : mins}
+                                                style={[
+                                                    styles.timerChip,
+                                                    timerMinutes === mins && styles.timerChipActive,
+                                                ]}
+                                                onPress={() => setTimerMinutes(mins)}
+                                            >
+                                                <Text style={[
+                                                    styles.timerChipText,
+                                                    timerMinutes === mins && styles.timerChipTextActive,
+                                                ]}>
+                                                    {label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
                                 </View>
                             </View>
                         )}
@@ -328,7 +348,7 @@ export default function GameSetupScreen() {
                                     </View>
                                 ) : (
                                     <Text style={styles.startBtnText}>
-                                        {room.players.length < 2 ? 'Need 2+ players' : `🚀 Start Game (${timerMinutes}m)`}
+                                        {room.players.length < 2 ? 'Need 2+ players' : `🚀 Start Game (${timerMinutes === ROOM_TIMER_10_SEC ? '10 sec' : `${timerMinutes}m`})`}
                                     </Text>
                                 )}
                             </TouchableOpacity>
@@ -340,7 +360,7 @@ export default function GameSetupScreen() {
                                 <Text style={styles.waitingText}>Waiting for host to start...</Text>
                             </View>
                         )}
-                    </View>
+                    </ScrollView>
                 )}
 
                 {(mode === 'create' && !room) && (
@@ -437,6 +457,15 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 16,
+        paddingBottom: 40,
+    },
+    lobbyScroll: {
+        flex: 1,
+        width: '100%',
+    },
+    lobbyScrollContent: {
+        alignItems: 'center',
         gap: 16,
         paddingBottom: 40,
     },

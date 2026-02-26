@@ -10,6 +10,7 @@ export const ROUTES = {
   PRODUCTS: "/products",
   PRODUCT_DETAIL: (id: string) => `/products/${id}`,
   GAME_SETUP: "/game-setup",
+  STORY: "/story",
   ROOM: "/room",
   SHOP: "/shop",
   ACHIEVEMENTS: "/achievements",

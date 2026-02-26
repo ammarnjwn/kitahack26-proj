@@ -38,5 +38,6 @@ If you have `serviceAccountKey.json` in the project root, the script will use it
 
 - **Leaderboard:** All entries set to 0 points and 0 territories claimed (names kept).
 - **Games:** All documents in the `games` collection are deleted; each user gets a new game the next time they open the app.
-- **Room games:** Territory claims are cleared so room play starts fresh.
+- **World:** All territory and mission claims (conquered tiles on the map) are cleared.
+- **Room games:** Territory and mission claims are cleared so room play starts fresh.
 - **Users:** `totalPoints` set to 0 for any user that had a leaderboard entry.
