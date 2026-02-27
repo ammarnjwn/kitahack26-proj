@@ -662,13 +662,20 @@ export default function TerritoryMapScreen() {
                         <TouchableOpacity style={styles.headerBtn} onPress={handleBack}>
                             <Text style={styles.backArrow}>‹</Text>
                         </TouchableOpacity>
-                        <View style={{ alignItems: 'center', flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+                        <View style={[styles.headerCenter, isSinglePlayer && styles.headerCenterSinglePlayer]}>
                             {isSinglePlayer && storyAvatarUrl && (
                                 <Image source={{ uri: storyAvatarUrl }} style={styles.storyAvatar} />
                             )}
-                            <Text style={styles.headerTitle} numberOfLines={1}>
-                                {isRoomMode ? `🏠 Room ${roomCode}` : isSinglePlayer ? '📖 Your Story' : '🗺️ Territory Map'}
-                            </Text>
+                            <View style={styles.headerTitleWrap}>
+                                <Text style={styles.headerTitle} numberOfLines={1}>
+                                    {isRoomMode ? `🏠 Room ${roomCode}` : isSinglePlayer ? '📖 Your Story' : '🗺️ Territory Map'}
+                                </Text>
+                                {isSinglePlayer && (
+                                    <TouchableOpacity onPress={handleResetStory} style={styles.changeCharacterLink}>
+                                        <Text style={styles.changeCharacterLinkText}>Change character</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
                             {isRoomMode && timeLeft != null && (
                                 <Text style={{
                                     color: timeLeft < 60000 ? '#ef4444' : timeLeft < 120000 ? '#f59e0b' : '#10b981',
@@ -683,14 +690,9 @@ export default function TerritoryMapScreen() {
                                 <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '800' }}>Quit</Text>
                             </TouchableOpacity>
                         ) : isSinglePlayer ? (
-                            <View style={styles.headerRightRow}>
-                                <TouchableOpacity style={styles.changeCharacterBtn} onPress={handleResetStory}>
-                                    <Text style={styles.changeCharacterText}>Change character</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.headerBtn} onPress={handleReset}>
-                                    <Text style={styles.resetIcon}>↻</Text>
-                                </TouchableOpacity>
-                            </View>
+                            <TouchableOpacity style={styles.headerBtn} onPress={handleReset}>
+                                <Text style={styles.resetIcon}>↻</Text>
+                            </TouchableOpacity>
                         ) : (
                             <TouchableOpacity style={styles.headerBtn} onPress={handleReset}>
                                 <Text style={styles.resetIcon}>↻</Text>
@@ -1365,18 +1367,11 @@ const styles = StyleSheet.create({
     loadingText: { color: 'rgba(255,255,255,0.5)', fontSize: 15 },
 
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-    headerRightRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-    changeCharacterBtn: {
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,193,7,0.18)',
-        borderWidth: 1,
-        borderColor: 'rgba(255,193,7,0.4)',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    changeCharacterText: { color: '#FFC107', fontSize: 13, fontWeight: '800' },
+    headerCenter: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 0 },
+    headerCenterSinglePlayer: { justifyContent: 'flex-start', paddingLeft: 4 },
+    headerTitleWrap: { flex: 1, minWidth: 0, gap: 2 },
+    changeCharacterLink: { alignSelf: 'flex-start', paddingVertical: 2 },
+    changeCharacterLinkText: { color: 'rgba(255,193,7,0.9)', fontSize: 12, fontWeight: '600' },
     headerBtn: {
         width: 42, height: 42, borderRadius: 21,
         backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center',

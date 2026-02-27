@@ -3,12 +3,12 @@
  */
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, TouchableOpacity, Modal, StyleSheet, Alert, ActivityIndicator, Platform, ScrollView,
+    View, Text, TouchableOpacity, Modal, StyleSheet, Alert, ActivityIndicator, Platform, ScrollView, Image,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { completeMission, useInventoryItem } from '../gameService';
 import type { GameState, Mission } from '../types';
-import { verifyMissionPhoto, generatePhotoMissionForTerritory, type GeneratedPhotoMission } from '../../../shared/services/ai';
+import { verifyMissionPhoto, generatePhotoMissionForTerritory, type GeneratedPhotoMission, type VerifyMissionResult } from '../../../shared/services/ai';
 
 const ACTIVE_COLOR = '#FFC107';
 const SDG_THEME: Record<string, { main: string; light: string }> = {
@@ -46,6 +46,8 @@ export default function MissionChallengeModal({
     const [photoMissionLoading, setPhotoMissionLoading] = useState(false);
     // Captured photo — MUST be set before verification runs
     const [capturedBase64, setCapturedBase64] = useState<string | null>(null);
+    // Verification result for showing photo + overlay on result screen
+    const [verificationResult, setVerificationResult] = useState<VerifyMissionResult | null>(null);
 
     const territory = game.territories[territoryIndex];
     const missions = territory?.missions ?? [];
@@ -113,6 +115,7 @@ export default function MissionChallengeModal({
         setSubmitting(true);
         try {
             const verification = await verifyMissionPhoto(capturedBase64, target);
+            setVerificationResult(verification);
             if (!verification.passed) {
                 setIsCorrect(false); setEarnedStars(0); setShowResult(true);
             } else {
@@ -141,7 +144,7 @@ export default function MissionChallengeModal({
 
     const closeModal = () => {
         if (showResult && !isCorrect) { setShowResult(false); return; }
-        setShowResult(false); setEarnedStars(0);
+        setShowResult(false); setEarnedStars(0); setVerificationResult(null);
         setGeneratedPhotoMission(null); setPhotoMissionLoading(false);
         setCapturedBase64(null);
         onClose();
@@ -230,6 +233,34 @@ export default function MissionChallengeModal({
                     )}
                     {showResult && (
                         <View style={styles.resultArea}>
+                            {/* Show photo with overlay */}
+                            {capturedBase64 && (
+                                <View style={styles.resultPhotoWrap}>
+                                    <Image
+                                        source={{ uri: `data:image/jpeg;base64,${capturedBase64}` }}
+                                        style={styles.resultPhoto}
+                                        resizeMode="cover"
+                                    />
+                                    {isCorrect && verificationResult?.bbox ? (
+                                        <View
+                                            style={[
+                                                styles.resultPhotoBbox,
+                                                {
+                                                    top: `${verificationResult.bbox[0] * 100}%`,
+                                                    left: `${verificationResult.bbox[1] * 100}%`,
+                                                    width: `${(verificationResult.bbox[3] - verificationResult.bbox[1]) * 100}%`,
+                                                    height: `${(verificationResult.bbox[2] - verificationResult.bbox[0]) * 100}%`,
+                                                },
+                                            ]}
+                                        />
+                                    ) : !isCorrect ? (
+                                        <View style={styles.resultPhotoOverlay}>
+                                            <Text style={styles.resultPhotoOverlayText}>Criteria not found</Text>
+                                            <Text style={styles.resultPhotoOverlaySub}>Try a clearer shot of: {displayMission.targetObject}</Text>
+                                        </View>
+                                    ) : null}
+                                </View>
+                            )}
                             <Text style={styles.resultEmoji}>{isCorrect ? '🎉' : '😔'}</Text>
                             <Text style={[styles.resultTitle, { color: isCorrect ? ACTIVE_COLOR : '#EF4444' }]}>{isCorrect ? 'SUCCESS!' : 'TRY AGAIN'}</Text>
                             {isCorrect && (
@@ -267,6 +298,12 @@ const styles = StyleSheet.create({
     cancelArea: { paddingVertical: 16, alignItems: 'center', marginTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' },
     cancelText: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '700' },
     resultArea: { alignItems: 'center', gap: 14, paddingVertical: 16 },
+    resultPhotoWrap: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.3)', marginBottom: 8 },
+    resultPhoto: { width: '100%', height: '100%' },
+    resultPhotoBbox: { position: 'absolute', borderWidth: 4, borderColor: '#10B981', borderRadius: 8, backgroundColor: 'transparent' },
+    resultPhotoOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+    resultPhotoOverlayText: { color: '#EF4444', fontSize: 18, fontWeight: '900', marginBottom: 6 },
+    resultPhotoOverlaySub: { color: 'rgba(255,255,255,0.8)', fontSize: 13, textAlign: 'center' },
     resultEmoji: { fontSize: 72 },
     resultTitle: { fontSize: 30, fontWeight: '900' },
     resultStarsRow: { flexDirection: 'row', gap: 8, marginVertical: 4 },

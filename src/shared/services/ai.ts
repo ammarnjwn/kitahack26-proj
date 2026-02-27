@@ -105,12 +105,19 @@ export const analyzeImage = async (
 // ─────────────────────────────────────────────
 
 /**
+ * Bounding box: [ymin, xmin, ymax, xmax] normalized 0–1 (fraction of image size)
+ */
+export type VerifyBbox = [number, number, number, number];
+
+/**
  * Result schema for mission photo verification
  */
 export interface VerifyMissionResult {
   passed: boolean;
   confidence: number; // 0–100
   reason: string;
+  /** When passed, approximate region where criteria was detected (optional) */
+  bbox?: VerifyBbox | null;
 }
 
 /**
@@ -143,9 +150,10 @@ Rules:
 - If the image is unclear, blurry, or off-topic → FAIL.
 - If visual confidence is below 80% → FAIL.
 - confidence should reflect how clearly the target appears (0–100).
+- If passed, include "bbox" as [ymin, xmin, ymax, xmax] normalized 0–1 (fraction of image height/width) where the target was detected. Use null if not applicable.
 
 Return ONLY a valid JSON object. No markdown, no extra text:
-{"passed": <boolean>, "confidence": <number 0-100>, "reason": "<one sentence>"}`;
+{"passed": <boolean>, "confidence": <number 0-100>, "reason": "<one sentence>", "bbox": <[ymin,xmin,ymax,xmax] or null>}`;
 
   try {
     const model = getModel(GEMINI_MODELS.FLASH);
@@ -174,10 +182,22 @@ Return ONLY a valid JSON object. No markdown, no extra text:
 
     console.log(`✅ verifyMissionPhoto: passed=${parsed.passed}, confidence=${parsed.confidence}%`);
 
+    const bbox = parsed.bbox;
+    const validBbox: VerifyBbox | undefined =
+      Array.isArray(bbox) && bbox.length >= 4
+        ? [
+            Math.max(0, Math.min(1, Number(bbox[0]))),
+            Math.max(0, Math.min(1, Number(bbox[1]))),
+            Math.max(0, Math.min(1, Number(bbox[2]))),
+            Math.max(0, Math.min(1, Number(bbox[3]))),
+          ]
+        : undefined;
+
     return {
       passed: Boolean(parsed.passed),
       confidence: Number(parsed.confidence),
       reason: String(parsed.reason),
+      bbox: validBbox,
     };
   } catch (error) {
     console.error('❌ verifyMissionPhoto error:', error);
