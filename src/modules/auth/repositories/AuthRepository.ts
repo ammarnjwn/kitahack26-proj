@@ -89,7 +89,8 @@ export class AuthRepository {
         uid: userCredential.user.uid,
         email: credentials.email,
         displayName: credentials.displayName,
-        password: hashedPassword, // Store SHA-256 hash instead of plain text
+        displayNameLower: credentials.displayName.toLowerCase(),
+        password: hashedPassword,
         createdAt: serverTimestamp(),
         totalPoints: 0,
         teamColor: "#FF5733",
@@ -129,10 +130,11 @@ export class AuthRepository {
 
       // 2. Update Firestore User Document
       const userRef = doc(db, "users", `user_${uid}`);
-      await updateDoc(userRef, {
-        ...data,
-        updatedAt: serverTimestamp(),
-      });
+      const updateData: any = { ...data, updatedAt: serverTimestamp() };
+      if (data.displayName) {
+        updateData.displayNameLower = data.displayName.toLowerCase();
+      }
+      await updateDoc(userRef, updateData);
     } catch (error: any) {
       throw this.handleAuthError(error);
     }

@@ -3,36 +3,86 @@
  */
 import React, { useState, useEffect } from 'react';
 import {
-    View, Text, TextInput, TouchableOpacity,
-    StyleSheet, ActivityIndicator, Alert, Platform,
+    View, Text, TextInput, TouchableOpacity, ScrollView, Modal,
+    StyleSheet, ActivityIndicator, Alert, Platform, Image,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../modules/auth';
-import { createRoom, joinRoom, subscribeToRoom } from '../gameService';
-import { GameRoom } from '../types';
+import { createRoom, joinRoom, subscribeToRoom, startGame, updatePlayerAvatar } from '../gameService';
+import { GameRoom, ROOM_TIMER_OPTIONS, ROOM_TIMER_10_SEC } from '../types';
+import { useRoom } from '../context/RoomContext';
+import { generateAvatarImage } from '../../../shared/services/ai';
+import { getFriendsList, sendRoomInvite, FriendProfile } from '../friendService';
 import { COLORS, RADII, SHADOWS } from '../../../shared/theme';
 import { ScreenBackground } from '../../../shared/ScreenBackground';
 
 export default function GameSetupScreen() {
     const { user } = useAuth();
+    const { setRoomCode: setGlobalRoomCode, setRoom: setGlobalRoom } = useRoom();
+    const params = useLocalSearchParams<{ code?: string }>();
     const [mode, setMode] = useState<'menu' | 'create' | 'join' | 'lobby'>('menu');
     const [roomCode, setRoomCode] = useState('');
     const [inputCode, setInputCode] = useState('');
     const [room, setRoom] = useState<GameRoom | null>(null);
     const [loading, setLoading] = useState(false);
+    const [timerMinutes, setTimerMinutes] = useState<number>(10);
+    const [avatarPrompt, setAvatarPrompt] = useState('');
+    const [generatingAvatar, setGeneratingAvatar] = useState(false);
+    const myAvatar = room?.players.find(p => p.uid === user?.uid)?.avatarUrl;
+
+    // Friends invite modal
+    const [showInviteModal, setShowInviteModal] = useState(false);
+    const [friendsList, setFriendsList] = useState<FriendProfile[]>([]);
+    const [invitedUids, setInvitedUids] = useState<Set<string>>(new Set());
+    const [loadingFriends, setLoadingFriends] = useState(false);
+    const [invitingUid, setInvitingUid] = useState<string | null>(null);
+
+    const loadFriends = async () => {
+        if (!user?.uid) return;
+        setLoadingFriends(true);
+        try { setFriendsList(await getFriendsList(user.uid)); } catch {}
+        setLoadingFriends(false);
+    };
+
+    const handleInvite = async (friendUid: string) => {
+        if (!user?.uid || !roomCode) return;
+        setInvitingUid(friendUid);
+        try {
+            await sendRoomInvite(roomCode, user.uid, user.displayName || 'Player', friendUid);
+            setInvitedUids(prev => new Set(prev).add(friendUid));
+        } catch (e: any) {
+            Alert.alert('Error', e.message);
+        }
+        setInvitingUid(null);
+    };
+
+    const openInviteModal = () => {
+        loadFriends();
+        setShowInviteModal(true);
+    };
+
+    // When arriving via invite (params.code), go straight to lobby
+    useEffect(() => {
+        const code = typeof params.code === 'string' ? params.code.trim().toUpperCase() : '';
+        if (code && code.length >= 6) {
+            setRoomCode(code);
+            setMode('lobby');
+        }
+    }, [params.code]);
 
     // Subscribe to room updates when in lobby
     useEffect(() => {
         if (!roomCode) return;
         const unsub = subscribeToRoom(roomCode, (r) => {
             setRoom(r);
-            // If game started, navigate to board
             if (r.status === 'playing') {
-                router.replace('/(tabs)');
+                setGlobalRoomCode(roomCode);
+                setGlobalRoom(r);
+                router.replace('/game-setup');
             }
         });
         return () => unsub();
-    }, [roomCode]);
+    }, [roomCode, setGlobalRoomCode, setGlobalRoom]);
 
     const handleCreate = async () => {
         if (!user) return;
@@ -67,13 +117,28 @@ export default function GameSetupScreen() {
         }
         setLoading(true);
         try {
-            // Import startGame dynamically to avoid circular deps
-            const { startGame } = require('../gameService');
-            await startGame(roomCode);
+            await startGame(roomCode, timerMinutes);
+            setGlobalRoomCode(roomCode);
+            setGlobalRoom({ ...room, timerMinutes, startedAt: Date.now() });
+            router.replace('/game-setup');
         } catch (e: any) {
+            console.error('❌ [GAME] startGame error:', JSON.stringify({ code: e?.code, message: e?.message }));
+            console.error('❌ [GAME] startGame full error:', e);
             Alert.alert('Error', e.message);
         }
         setLoading(false);
+    };
+
+    const handleGenerateAvatar = async () => {
+        if (!avatarPrompt.trim() || !roomCode || !user) return;
+        setGeneratingAvatar(true);
+        try {
+            const dataUri = await generateAvatarImage(avatarPrompt.trim());
+            await updatePlayerAvatar(roomCode, user.uid, dataUri);
+        } catch (e: any) {
+            Alert.alert('Avatar Error', e.message || 'Failed to generate avatar');
+        }
+        setGeneratingAvatar(false);
     };
 
     const isHost = user?.uid === room?.hostId;
@@ -146,7 +211,11 @@ export default function GameSetupScreen() {
                 )}
 
                 {(mode === 'lobby' || mode === 'create') && room && (
-                    <View style={styles.menuContent}>
+                    <ScrollView
+                        style={styles.lobbyScroll}
+                        contentContainerStyle={styles.lobbyScrollContent}
+                        showsVerticalScrollIndicator={false}
+                    >
                         <Text style={styles.bigEmoji}>👥</Text>
                         <Text style={styles.title}>Game Lobby</Text>
 
@@ -157,14 +226,66 @@ export default function GameSetupScreen() {
                             <Text style={styles.codeHint}>Share this code with friends</Text>
                         </View>
 
+                        {/* Invite Friends */}
+                        {room.players.length < 4 && (
+                            <TouchableOpacity style={styles.inviteBtn} onPress={openInviteModal}>
+                                <Text style={styles.inviteBtnEmoji}>🤝</Text>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.inviteBtnText}>Invite Friends</Text>
+                                    <Text style={styles.inviteBtnSub}>Send room code to your friends</Text>
+                                </View>
+                                <Text style={styles.inviteBtnArrow}>→</Text>
+                            </TouchableOpacity>
+                        )}
+
+                        {/* Your Avatar */}
+                        <View style={styles.avatarSection}>
+                            <Text style={styles.timerLabel}>🎨 Your Avatar</Text>
+                            {myAvatar ? (
+                                <View style={styles.avatarPreviewWrap}>
+                                    <Image source={{ uri: myAvatar }} style={styles.avatarPreview} />
+                                    <TouchableOpacity style={styles.avatarRegenBtn} onPress={() => { setAvatarPrompt(''); }}>
+                                        <Text style={styles.avatarRegenText}>Change</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <View style={styles.avatarInputRow}>
+                                    <TextInput
+                                        style={styles.avatarInput}
+                                        placeholder="Describe your avatar..."
+                                        placeholderTextColor="rgba(255,255,255,0.3)"
+                                        value={avatarPrompt}
+                                        onChangeText={setAvatarPrompt}
+                                        editable={!generatingAvatar}
+                                    />
+                                    <TouchableOpacity
+                                        style={[styles.avatarGenBtn, (!avatarPrompt.trim() || generatingAvatar) && { opacity: 0.4 }]}
+                                        onPress={handleGenerateAvatar}
+                                        disabled={!avatarPrompt.trim() || generatingAvatar}
+                                    >
+                                        {generatingAvatar ? (
+                                            <ActivityIndicator size="small" color="#FFF" />
+                                        ) : (
+                                            <Text style={styles.avatarGenBtnText}>Generate</Text>
+                                        )}
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                            <Text style={styles.codeHint}>AI will create an avatar from your description</Text>
+                        </View>
+
                         {/* Players */}
                         <View style={styles.playersSection}>
                             <Text style={styles.playersTitle}>
                                 Players ({room.players.length}/4)
                             </Text>
-                            {room.players.map((p, i) => (
+                            {room.players.map((p) => (
                                 <View key={p.uid} style={styles.playerRow}>
-                                    <View style={[styles.playerDot, { backgroundColor: p.color }]} />
+                                    {p.avatarUrl ? (
+                                        <Image source={{ uri: p.avatarUrl }} style={styles.playerAvatar} />
+                                    ) : (
+                                        <View style={[styles.playerDot, { backgroundColor: p.color }]} />
+                                    )}
                                     <Text style={styles.playerName}>{p.displayName}</Text>
                                     {p.uid === room.hostId && (
                                         <View style={styles.hostBadge}>
@@ -183,6 +304,36 @@ export default function GameSetupScreen() {
                             ))}
                         </View>
 
+                        {/* Timer picker (host only) */}
+                        {isHost && (
+                            <View style={styles.timerSection}>
+                                <Text style={styles.timerLabel}>⏱ Game Duration</Text>
+                                <View style={styles.timerRow}>
+                                    {ROOM_TIMER_OPTIONS.map((mins) => {
+                                        const is10Sec = mins === ROOM_TIMER_10_SEC;
+                                        const label = is10Sec ? '10 sec' : `${mins}m`;
+                                        return (
+                                            <TouchableOpacity
+                                                key={is10Sec ? '10sec' : mins}
+                                                style={[
+                                                    styles.timerChip,
+                                                    timerMinutes === mins && styles.timerChipActive,
+                                                ]}
+                                                onPress={() => setTimerMinutes(mins)}
+                                            >
+                                                <Text style={[
+                                                    styles.timerChipText,
+                                                    timerMinutes === mins && styles.timerChipTextActive,
+                                                ]}>
+                                                    {label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        )}
+
                         {/* Start button (host only) */}
                         {isHost && (
                             <TouchableOpacity
@@ -197,7 +348,7 @@ export default function GameSetupScreen() {
                                     </View>
                                 ) : (
                                     <Text style={styles.startBtnText}>
-                                        {room.players.length < 2 ? 'Need 2+ players' : '🚀 Start Game'}
+                                        {room.players.length < 2 ? 'Need 2+ players' : `🚀 Start Game (${timerMinutes === ROOM_TIMER_10_SEC ? '10 sec' : `${timerMinutes}m`})`}
                                     </Text>
                                 )}
                             </TouchableOpacity>
@@ -209,7 +360,7 @@ export default function GameSetupScreen() {
                                 <Text style={styles.waitingText}>Waiting for host to start...</Text>
                             </View>
                         )}
-                    </View>
+                    </ScrollView>
                 )}
 
                 {(mode === 'create' && !room) && (
@@ -218,6 +369,65 @@ export default function GameSetupScreen() {
                         <Text style={styles.loadingText}>Creating room...</Text>
                     </View>
                 )}
+
+                {/* Invite Friends Modal */}
+                <Modal visible={showInviteModal} transparent animationType="slide" onRequestClose={() => setShowInviteModal(false)}>
+                    <View style={styles.inviteOverlay}>
+                        <View style={styles.inviteCard}>
+                            <View style={styles.inviteHeader}>
+                                <Text style={styles.inviteTitle}>Invite Friends</Text>
+                                <TouchableOpacity onPress={() => setShowInviteModal(false)}>
+                                    <Text style={styles.inviteClose}>✕</Text>
+                                </TouchableOpacity>
+                            </View>
+                            {loadingFriends ? (
+                                <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 30 }} />
+                            ) : friendsList.length === 0 ? (
+                                <View style={styles.inviteEmpty}>
+                                    <Text style={styles.inviteEmptyIcon}>👥</Text>
+                                    <Text style={styles.inviteEmptyText}>No friends yet</Text>
+                                    <Text style={styles.inviteEmptySub}>Add friends from the Friends screen first</Text>
+                                </View>
+                            ) : (
+                                <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
+                                    {friendsList.map(f => {
+                                        const alreadyInRoom = room?.players.some(p => p.uid === f.uid);
+                                        const alreadyInvited = invitedUids.has(f.uid);
+                                        return (
+                                            <View key={f.uid} style={styles.inviteRow}>
+                                                <View style={styles.inviteAvatar}>
+                                                    <Text style={styles.inviteAvatarText}>{f.displayName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                                                </View>
+                                                <Text style={styles.inviteName} numberOfLines={1}>{f.displayName}</Text>
+                                                {alreadyInRoom ? (
+                                                    <View style={styles.invitedBadge}>
+                                                        <Text style={styles.invitedBadgeText}>In Room</Text>
+                                                    </View>
+                                                ) : alreadyInvited ? (
+                                                    <View style={styles.invitedBadge}>
+                                                        <Text style={styles.invitedBadgeText}>✓ Sent</Text>
+                                                    </View>
+                                                ) : (
+                                                    <TouchableOpacity
+                                                        style={styles.inviteSendBtn}
+                                                        onPress={() => handleInvite(f.uid)}
+                                                        disabled={invitingUid === f.uid}
+                                                    >
+                                                        {invitingUid === f.uid ? (
+                                                            <ActivityIndicator size="small" color="#fff" />
+                                                        ) : (
+                                                            <Text style={styles.inviteSendText}>Invite</Text>
+                                                        )}
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+                                        );
+                                    })}
+                                </ScrollView>
+                            )}
+                        </View>
+                    </View>
+                </Modal>
             </View>
         </ScreenBackground>
     );
@@ -247,6 +457,15 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 16,
+        paddingBottom: 40,
+    },
+    lobbyScroll: {
+        flex: 1,
+        width: '100%',
+    },
+    lobbyScrollContent: {
+        alignItems: 'center',
         gap: 16,
         paddingBottom: 40,
     },
@@ -363,10 +582,130 @@ const styles = StyleSheet.create({
     waitingText: {
         color: COLORS.primary, fontSize: 14, fontWeight: '600',
     },
+    avatarSection: {
+        width: '100%', gap: 8,
+    },
+    avatarInputRow: {
+        flexDirection: 'row', gap: 8,
+    },
+    avatarInput: {
+        flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
+        borderRadius: RADII.lg, paddingVertical: 12, paddingHorizontal: 14,
+        fontSize: 14, color: '#FFF',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+    },
+    avatarGenBtn: {
+        backgroundColor: COLORS.primary,
+        borderRadius: RADII.lg, paddingHorizontal: 16, justifyContent: 'center',
+    },
+    avatarGenBtnText: {
+        color: '#FFF', fontSize: 14, fontWeight: '700',
+    },
+    avatarPreviewWrap: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+    },
+    avatarPreview: {
+        width: 64, height: 64, borderRadius: 16,
+        borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)',
+    },
+    avatarRegenBtn: {
+        backgroundColor: 'rgba(255,255,255,0.08)',
+        borderRadius: RADII.lg, paddingHorizontal: 14, paddingVertical: 8,
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+    },
+    avatarRegenText: {
+        color: COLORS.textSecondary, fontSize: 13, fontWeight: '600',
+    },
+    playerAvatar: {
+        width: 32, height: 32, borderRadius: 16,
+    },
+    timerSection: {
+        width: '100%', gap: 8,
+    },
+    timerLabel: {
+        color: '#FFF', fontSize: 15, fontWeight: '700',
+    },
+    timerRow: {
+        flexDirection: 'row', gap: 8, flexWrap: 'wrap',
+    },
+    timerChip: {
+        paddingHorizontal: 16, paddingVertical: 10,
+        borderRadius: 12, borderWidth: 1.5,
+        borderColor: 'rgba(255,255,255,0.15)',
+        backgroundColor: 'rgba(255,255,255,0.06)',
+    },
+    timerChipActive: {
+        borderColor: COLORS.accent,
+        backgroundColor: 'rgba(16,185,129,0.15)',
+    },
+    timerChipText: {
+        color: 'rgba(255,255,255,0.5)', fontSize: 15, fontWeight: '700',
+    },
+    timerChipTextActive: {
+        color: COLORS.accent,
+    },
     loadingCenter: {
         flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16,
     },
     loadingText: {
         color: COLORS.textSecondary, fontSize: 15,
     },
+
+    // Invite Friends button in lobby
+    inviteBtn: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        backgroundColor: 'rgba(16,185,129,0.1)',
+        borderRadius: RADII.xl, padding: 16,
+        width: '100%',
+        borderWidth: 1, borderColor: 'rgba(16,185,129,0.25)',
+    },
+    inviteBtnEmoji: { fontSize: 28 },
+    inviteBtnText: { color: '#10B981', fontSize: 16, fontWeight: '700' },
+    inviteBtnSub: { color: 'rgba(255,255,255,0.4)', fontSize: 12, fontWeight: '500', marginTop: 2 },
+    inviteBtnArrow: { color: '#10B981', fontSize: 20, fontWeight: '700' },
+
+    // Invite modal
+    inviteOverlay: {
+        flex: 1, backgroundColor: 'rgba(0,0,0,0.7)',
+        justifyContent: 'flex-end',
+    },
+    inviteCard: {
+        backgroundColor: '#1a1d2e',
+        borderTopLeftRadius: 24, borderTopRightRadius: 24,
+        padding: 24, paddingBottom: 40,
+        maxHeight: '70%',
+    },
+    inviteHeader: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        marginBottom: 20,
+    },
+    inviteTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
+    inviteClose: { color: 'rgba(255,255,255,0.4)', fontSize: 20, fontWeight: '700', padding: 4 },
+    inviteEmpty: { alignItems: 'center', paddingVertical: 30 },
+    inviteEmptyIcon: { fontSize: 40, marginBottom: 10 },
+    inviteEmptyText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    inviteEmptySub: { color: 'rgba(255,255,255,0.4)', fontSize: 13, marginTop: 4 },
+
+    inviteRow: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingVertical: 12,
+        borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)',
+    },
+    inviteAvatar: {
+        width: 40, height: 40, borderRadius: 20,
+        backgroundColor: 'rgba(255,193,7,0.15)',
+        alignItems: 'center', justifyContent: 'center',
+    },
+    inviteAvatarText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+    inviteName: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '600' },
+    inviteSendBtn: {
+        backgroundColor: '#3B82F6',
+        paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10,
+    },
+    inviteSendText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+    invitedBadge: {
+        backgroundColor: 'rgba(16,185,129,0.1)',
+        paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10,
+    },
+    invitedBadgeText: { color: '#10B981', fontSize: 12, fontWeight: '700' },
 });

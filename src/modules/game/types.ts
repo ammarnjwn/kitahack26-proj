@@ -5,8 +5,8 @@
 /** SDG-based territory categories */
 export type SDGType = 'SDG 11' | 'SDG 13' | 'SDG 15';
 
-/** Challenge type per mission */
-export type MissionType = 'quiz' | 'photo';
+/** Challenge type per mission — all missions are snap/photo-based */
+export type MissionType = 'photo';
 
 /** A single mission within a territory */
 export interface Mission {
@@ -17,10 +17,8 @@ export interface Mission {
     sdgType: SDGType;
     targetObject: string;
     lesson: string;
-    /** Quiz-specific fields */
-    question?: string;
-    options?: string[];
-    correctAnswer?: number;
+    /** Optional story flavor — lore line shown in single-player */
+    flavor?: string;
     /** State */
     completed: boolean;
     stars: number; // 0-3
@@ -48,8 +46,57 @@ export interface GameState {
     level: number;
     /** Currency & Inventory */
     diamonds: number;
-    inventory: Record<string, number>; // itemId -> quantity
+    inventory: Record<string, number>;
+    /** Achievement tracking — id -> timestamp unlocked (ms) */
+    achievements?: Record<string, number>;
+    /** Total room games played */
+    roomGamesPlayed?: number;
+    /** Total room game wins */
+    roomGamesWon?: number;
 }
+
+// ─── ACHIEVEMENTS ────────────────────────────────────────────────────
+
+export interface AchievementDef {
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+    diamondReward: number;
+    category: 'missions' | 'territories' | 'leveling' | 'score' | 'social' | 'collection';
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+    // Missions
+    { id: 'first_mission',    name: 'First Steps',     description: 'Complete your first mission',          icon: '🌱', diamondReward: 10,  category: 'missions' },
+    { id: 'five_missions',    name: 'Explorer',         description: 'Complete 5 missions',                  icon: '🧭', diamondReward: 25,  category: 'missions' },
+    { id: 'fifteen_missions', name: 'Adventurer',       description: 'Complete 15 missions',                 icon: '🗺️', diamondReward: 50,  category: 'missions' },
+    { id: 'thirty_missions',  name: 'Veteran',          description: 'Complete 30 missions',                 icon: '🎖️', diamondReward: 75,  category: 'missions' },
+    { id: 'all_missions',     name: 'Completionist',    description: 'Complete all 39 missions',             icon: '🏅', diamondReward: 200, category: 'missions' },
+
+    // Territories
+    { id: 'first_territory',    name: 'Conqueror',    description: 'Claim your first territory',   icon: '🚩', diamondReward: 30,  category: 'territories' },
+    { id: 'three_territories',  name: 'Warlord',      description: 'Claim 3 territories',          icon: '⚔️', diamondReward: 75,  category: 'territories' },
+    { id: 'all_territories',    name: 'Domination',   description: 'Claim all 5 territories',      icon: '👑', diamondReward: 150, category: 'territories' },
+
+    // Leveling
+    { id: 'level_2', name: 'Rising Star',         description: 'Reach Level 2',  icon: '⭐', diamondReward: 15, category: 'leveling' },
+    { id: 'level_3', name: 'Earth Defender',       description: 'Reach Level 3',  icon: '🛡️', diamondReward: 30, category: 'leveling' },
+    { id: 'level_5', name: 'Sustainability Hero',  description: 'Reach Level 5',  icon: '🦸', diamondReward: 75, category: 'leveling' },
+
+    // Score
+    { id: 'score_500',  name: 'Score Hunter', description: 'Earn 500 points',  icon: '🎯', diamondReward: 20,  category: 'score' },
+    { id: 'score_2000', name: 'High Roller',  description: 'Earn 2,000 points', icon: '🔥', diamondReward: 50,  category: 'score' },
+    { id: 'score_5000', name: 'Legend',        description: 'Earn 5,000 points', icon: '💫', diamondReward: 100, category: 'score' },
+
+    // Social
+    { id: 'first_room',  name: 'Social Player', description: 'Play in your first room game', icon: '🤝', diamondReward: 20, category: 'social' },
+    { id: 'room_winner', name: 'Champion',      description: 'Win a room game',              icon: '🏆', diamondReward: 50, category: 'social' },
+
+    // Collection
+    { id: 'fifty_diamonds',   name: 'Diamond Collector', description: 'Collect 50 diamonds total',  icon: '💎', diamondReward: 25, category: 'collection' },
+    { id: 'two_hundred_diamonds', name: 'Diamond Hoarder', description: 'Collect 200 diamonds total', icon: '💰', diamondReward: 50, category: 'collection' },
+];
 
 /** Leaderboard entry */
 export interface LeaderboardEntry {
@@ -61,12 +108,12 @@ export interface LeaderboardEntry {
 
 // ─── MULTIPLAYER ROOMS (each player has their own colour) ─────────────────────
 
-/** One colour per player slot (up to 4 players). Each player gets their own colour. */
+/** One colour per player slot (up to 4 players). Player 1 = red, 2 = blue, 3 = green, 4 = purple. */
 export const PLAYER_COLORS = [
-    '#3B82F6', // Player 1 — blue
-    '#10B981', // Player 2 — green
-    '#F59E0B', // Player 3 — amber
-    '#EC4899', // Player 4 — pink
+    '#DC2626', // Player 1 — red (e.g. Wan)
+    '#3B82F6', // Player 2 — blue (e.g. you)
+    '#10B981', // Player 3 — green
+    '#EC4899', // Player 4 — purple (pink)
 ] as const;
 
 export type PlayerColor = (typeof PLAYER_COLORS)[number];
@@ -77,14 +124,46 @@ export interface PlayerInRoom {
     displayName: string;
     /** This player's colour — each player has their own */
     color: string;
+    /** AI-generated avatar (base64 data URI), set by the player in the lobby */
+    avatarUrl?: string;
 }
+
+/** 10 seconds in minutes — for quick testing (winner display) */
+export const ROOM_TIMER_10_SEC = 10 / 60;
+/** Timer options the host can choose (minutes, or 10 sec for testing) */
+export const ROOM_TIMER_OPTIONS = [ROOM_TIMER_10_SEC, 5, 10, 15, 20, 30] as const;
 
 /** Multiplayer game room (lobby) */
 export interface GameRoom {
     code: string;
     hostId: string;
-    status: 'waiting' | 'playing';
+    status: 'waiting' | 'playing' | 'ended';
     players: PlayerInRoom[];
+    /** Game duration in minutes (chosen by host) */
+    timerMinutes?: number;
+    /** Timestamp (ms) when the game started — used to compute remaining time */
+    startedAt?: number;
+}
+
+/** Shared room game state: who claimed which territory/mission. Conquered = locked for others. */
+export interface RoomGame {
+    roomCode: string;
+    /** territory index (string key) -> uid who claimed it (whole territory) */
+    territoryClaims: Record<string, string>;
+    /** "territoryIndex_missionIndex" -> uid who completed that individual tile */
+    missionClaims: Record<string, string>;
+}
+
+/** Global world state: everyone sees the same claims when playing normally (no room). */
+export interface WorldState {
+    /** territory index (string key) -> uid who claimed it (whole territory fully done) */
+    territoryClaims: Record<string, string>;
+    /** "territoryIndex_missionIndex" -> uid who completed that individual tile/node */
+    missionClaims: Record<string, string>;
+    /** uid -> hex color (red/blue/green/purple); assigned when player first claims */
+    playerColors: Record<string, string>;
+    /** uid -> display name for "claimed by" labels */
+    playerNames: Record<string, string>;
 }
 
 // ─── XP / LEVEL CONSTANTS ──────────────────────────────────────────
@@ -164,16 +243,8 @@ export interface ShopItem {
     effect: string;
 }
 
-/** Available shop items */
+/** Available shop items — all for snap/photo missions */
 export const SHOP_ITEMS: ShopItem[] = [
-    {
-        id: 'quiz_hint',
-        name: 'Quiz Hint',
-        emoji: '💡',
-        description: 'Eliminates 2 wrong answers in a quiz mission, making it easier to pick the right one.',
-        price: 30,
-        effect: 'Removes 2 incorrect quiz options',
-    },
     {
         id: 'photo_clue',
         name: 'Photo Clue',
@@ -194,8 +265,8 @@ export const SHOP_ITEMS: ShopItem[] = [
         id: 'star_shield',
         name: 'Star Shield',
         emoji: '🛡️',
-        description: 'Protects your star rating — wrong quiz answers won\'t count against you for one mission.',
+        description: 'Protects your star rating — one failed verification won\'t count against you.',
         price: 40,
-        effect: 'Next wrong answer is free',
+        effect: 'One free retry on verification',
     },
 ];

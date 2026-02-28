@@ -1,9 +1,17 @@
 // config/firebase/config.ts
 // ✅ Using Firebase Web SDK - Works with Expo Go!
 import { initializeApp, FirebaseApp } from 'firebase/app';
-import { getAuth, Auth } from 'firebase/auth';
+import { 
+  getAuth, 
+  initializeAuth, 
+  getReactNativePersistence,
+  browserLocalPersistence,
+  Auth 
+} from 'firebase/auth';
 import { getFirestore, Firestore } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { Platform } from 'react-native';
+import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -15,11 +23,27 @@ const firebaseConfig = {
   measurementId: process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-// Initialize Firebase
 const app: FirebaseApp = initializeApp(firebaseConfig);
 
-// Export Firebase services
-export const auth: Auth = getAuth(app);
+let auth: Auth;
+try {
+  if (Platform.OS === 'web' || typeof getReactNativePersistence !== 'function') {
+    auth = initializeAuth(app, {
+      persistence: browserLocalPersistence,
+    });
+  } else {
+    auth = initializeAuth(app, {
+      persistence: getReactNativePersistence(ReactNativeAsyncStorage),
+    });
+  }
+} catch {
+  auth = getAuth(app);
+}
+
+export { auth };
+
+console.log("🔥 [FIREBASE] Firebase initialized with Auth persistence");
+
 export const db: Firestore = getFirestore(app);
 export const storage: FirebaseStorage = getStorage(app);
 
